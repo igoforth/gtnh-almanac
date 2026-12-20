@@ -1,0 +1,66 @@
+name: export
+
+# M3: dispatch only, one release, server side, into the runner's temp directory. Nothing is uploaded but the
+# exporter jar (this project's own code). M4 adds the plan, the store, the matrix and push triggers (DESIGN §13.3).
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Release id from catalog/releases.json
+        required: true
+        default: "2.9.3"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: export
+  cancel-in-progress: false
+
+jobs:
+  exporter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Build the exporter
+        working-directory: exporter
+        run: ./gradlew build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: exporter
+          path: exporter/build/libs/
+          retention-days: 7
+
+  release:
+    needs: exporter
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      ALMANAC_CACHE: ${{ runner.temp }}/cache
+      ALMANAC_WORK: ${{ runner.temp }}/work
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: exporter
+          path: ${{ runner.temp }}/exporter
+      - name: Export
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: pnpm almanac export "$RELEASE" --out "$RUNNER_TEMP/run" --exporter "$RUNNER_TEMP/exporter"

@@ -4,6 +4,8 @@ import { runBuild } from "./commands/build.ts";
 import { parseStatuses, runCatalog } from "./commands/catalog.ts";
 import { runDiscover } from "./commands/discover.ts";
 import { runDump } from "./commands/dump.ts";
+import { runExport } from "./commands/export.ts";
+import { runFetch } from "./commands/fetch.ts";
 
 const program = new Command("almanac")
 	.description(
@@ -54,6 +56,35 @@ program
 	.argument("<db>", "data.sqlite path")
 	.option("--table <name>", "only this table")
 	.action(runDump);
+
+program
+	.command("fetch")
+	.description(
+		"download, verify and unpack a release's packs into $ALMANAC_WORK",
+	)
+	.argument("<release>", "release id")
+	.option("--catalog-dir <dir>", "the catalog directory", "catalog")
+	.option("--side <side>", "server, client or both", "both")
+	.action(runFetch);
+
+program
+	.command("export")
+	.description(
+		"run one release through the game (server side) and the build into a local run directory",
+	)
+	.argument("<release>", "release id")
+	.option("--catalog-dir <dir>", "the catalog directory", "catalog")
+	.option(
+		"--stage <stage>",
+		"game: launch the game, then build; build: rebuild from the raw input already there",
+		"game",
+	)
+	.option("--out <dir>", "run directory (default .almanac/runs/<release>)")
+	.option(
+		"--exporter-jar <jar>",
+		"exporter jar (default: the one in exporter/build/libs)",
+	)
+	.action(runExport);
 
 try {
 	await program.parseAsync();

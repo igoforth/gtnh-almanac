@@ -1,0 +1,30 @@
+{
+  "name": "@gtnh-almanac/harness",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Fetches and unpacks packs, prepares JDKs, and launches and supervises the game",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gtnh-almanac/catalog": "workspace:*",
+    "yauzl": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/yauzl": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -1,0 +1,135 @@
+import { createHash } from "node:crypto";
+import { createReadStream, createWriteStream } from "node:fs";
+import { mkdir, rename, rm, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { Pack } from "@gtnh-almanac/catalog";
+
+export interface FetchedPack {
+	url: string;
+	path: string;
+	sha256: string;
+	size: number;
+}
+
+export class PackChangedError extends Error {
+	override name = "PackChangedError";
+}
+
+export type Log = (line: string) => void;
+
+const sizeOf = (path: string) =>
+	stat(path).then(
+		(s) => s.size,
+		() => null,
+	);
+const MiB = (n: number) => `${(n / 2 ** 20).toFixed(0)} MiB`;
+
+async function hashFile(
+	path: string,
+	hash: ReturnType<typeof createHash>,
+): Promise<void> {
+	for await (const chunk of createReadStream(path))
+		hash.update(chunk as Buffer);
+}
+
+/**
+ * Downloads a pack zip into `<cache>/packs/<sha256>.zip`, resuming with `Range` (DESIGN §11.1), and checks it
+ * against the catalog's recorded size and sha256. A recorded hash that no longer matches is "upstream file
+ * changed": the new bytes are kept under their own hash and the error names both.
+ */
+export function fetchPack(
+	pack: Pack,
+	cache: string,
+	log: Log,
+): Promise<FetchedPack> {
+	return fetchFile(pack, join(cache, "packs"), ".zip", log);
+}
+
+/** A download into `<dir>/<sha256><ext>`, resumed and verified as for packs. */
+export async function fetchFile(
+	pack: Pick<Pack, "url" | "size" | "sha256">,
+	packs: string,
+	ext: string,
+	log: Log,
+	attempts = 5,
+): Promise<FetchedPack> {
+	if (pack.sha256 !== null) {
+		const cached = join(packs, `${pack.sha256}${ext}`);
+		const size = await sizeOf(cached);
+		if (size !== null && (pack.size === null || size === pack.size))
+			return { url: pack.url, path: cached, sha256: pack.sha256, size };
+	}
+	await mkdir(join(packs, "partial"), { recursive: true });
+	const part = join(
+		packs,
+		"partial",
+		`${createHash("sha256").update(pack.url).digest("hex").slice(0, 16)}.part`,
+	);
+
+	for (let attempt = 1; ; attempt++) {
+		try {
+			await download(pack.url, part, log);
+			break;
+		} catch (error) {
+			if (attempt >= attempts) throw error;
+			log(
+				`  download interrupted (${(error as Error).message}); resuming, attempt ${attempt + 1} of ${attempts}`,
+			);
+		}
+	}
+
+	const hash = createHash("sha256");
+	await hashFile(part, hash);
+	const sha256 = hash.digest("hex");
+	const size = (await sizeOf(part)) ?? 0;
+	const path = join(packs, `${sha256}${ext}`);
+	await rename(part, path);
+	if (pack.size !== null && size !== pack.size) {
+		throw new PackChangedError(
+			`upstream file changed: ${pack.url} is ${size} B, the catalog records ${pack.size} B`,
+		);
+	}
+	if (pack.sha256 !== null && sha256 !== pack.sha256) {
+		throw new PackChangedError(
+			`upstream file changed: ${pack.url} has sha256 ${sha256}, the catalog records ${pack.sha256}`,
+		);
+	}
+	return { url: pack.url, path, sha256, size };
+}
+
+async function download(url: string, part: string, log: Log): Promise<void> {
+	const have = (await sizeOf(part)) ?? 0;
+	const response = await fetch(url, {
+		headers: have > 0 ? { range: `bytes=${have}-` } : {},
+	});
+	if (response.status === 416) return;
+	if (!response.ok || response.body === null)
+		throw new Error(`GET ${url}: HTTP ${response.status}`);
+	const resumed = response.status === 206;
+	if (!resumed && have > 0) await rm(part);
+	const total =
+		Number(response.headers.get("content-length") ?? 0) + (resumed ? have : 0);
+	log(
+		`  ${resumed ? "resuming" : "downloading"} ${url} (${MiB(total)}${resumed ? `, ${MiB(have)} already here` : ""})`,
+	);
+
+	let done = resumed ? have : 0;
+	let reported = 0;
+	const progress = new Transform({
+		transform(chunk: Buffer, _encoding, callback) {
+			done += chunk.length;
+			if (total > 0 && done - reported >= total / 10) {
+				reported = done;
+				log(`  ${Math.round((100 * done) / total)}%`);
+			}
+			callback(null, chunk);
+		},
+	});
+	await pipeline(
+		Readable.fromWeb(response.body),
+		progress,
+		createWriteStream(part, { flags: resumed ? "a" : "w" }),
+	);
+}
