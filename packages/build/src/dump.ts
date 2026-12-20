@@ -1,0 +1,105 @@
+import { createHash } from "node:crypto";
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
+import { canonicalJson, type Json } from "@gtnh-almanac/schema";
+
+const ref = (alias: string) => `${alias}.kind || ':' || ${alias}.key`;
+
+/**
+ * The content tables in dump order, each row with integer ids replaced by `kind:key` and ordered by text
+ * key (DESIGN §5.7). `dataset`, `search` and `collectors.ms` are left out.
+ */
+export const DUMP_TABLES: readonly { table: string; sql: string }[] = [
+	{
+		table: "mods",
+		sql: "SELECT mod_id, name, version, on_server, on_client FROM mods ORDER BY mod_id",
+	},
+	{
+		table: "collectors",
+		sql: "SELECT side, collector, status, rows, notes FROM collectors ORDER BY side, collector",
+	},
+	{
+		table: "subjects",
+		sql: "SELECT kind, key FROM subjects ORDER BY kind, key",
+	},
+	{
+		table: "items",
+		sql: `SELECT ${ref("s")} AS subject, i.registry, i.meta, i.mod_id, i.in_nei, i.nei_index, i.max_stack, i.block, i.unlocalized
+      FROM items i JOIN subjects s ON s.id = i.subject ORDER BY s.kind, s.key`,
+	},
+	{
+		table: "stacks",
+		sql: `SELECT ${ref("s")} AS subject, ${ref("it")} AS item, st.nbt
+      FROM stacks st JOIN subjects s ON s.id = st.subject JOIN subjects it ON it.id = st.item ORDER BY s.kind, s.key`,
+	},
+	{
+		table: "fluids",
+		sql: `SELECT ${ref("s")} AS subject, f.mod_id, f.temperature, f.density, f.viscosity, f.luminosity, f.gaseous, f.color, f.unlocalized
+      FROM fluids f JOIN subjects s ON s.id = f.subject ORDER BY s.kind, s.key`,
+	},
+	{
+		table: "ore_members",
+		sql: `SELECT ${ref("s")} AS ore, o.registry, o.meta
+      FROM ore_members o JOIN subjects s ON s.id = o.ore ORDER BY s.key, o.registry, o.meta`,
+	},
+	{
+		table: "choice_members",
+		sql: `SELECT ${ref("s")} AS choice, c.ordinal, ${ref("m")} AS member
+      FROM choice_members c JOIN subjects s ON s.id = c.choice JOIN subjects m ON m.id = c.member ORDER BY s.key, c.ordinal`,
+	},
+	{
+		table: "names",
+		sql: `SELECT ${ref("s")} AS subject, n.lang, n.name, n.source
+      FROM names n JOIN subjects s ON s.id = n.subject ORDER BY s.kind, s.key, n.lang`,
+	},
+	{
+		table: "categories",
+		sql: `SELECT ${ref("s")} AS subject, c.native, c.source, c.family, c.mod_id, c.handler_class, c.grid, c.read_mode, c.truncated, c.recipes
+      FROM categories c JOIN subjects s ON s.id = c.subject ORDER BY s.key`,
+	},
+	{
+		table: "category_machines",
+		sql: `SELECT ${ref("c")} AS category, ${ref("m")} AS machine, cm.ordinal, cm.multiblock
+      FROM category_machines cm JOIN subjects c ON c.id = cm.category JOIN subjects m ON m.id = cm.machine
+      ORDER BY c.key, m.kind, m.key`,
+	},
+	{
+		table: "recipes",
+		sql: `SELECT r.key, ${ref("c")} AS category, r.natural, r.eut, r.ticks, r.special, r.width, r.height,
+             r.copies, r.display_only, r.hidden, r.extra
+      FROM recipes r JOIN subjects c ON c.id = r.category ORDER BY r.key`,
+	},
+	{
+		table: "slots",
+		sql: `SELECT r.key AS recipe, sl.side, sl.slot, ${ref("s")} AS subject, sl.amount, sl.consumed, sl.chance, sl.nbt
+      FROM slots sl JOIN recipes r ON r.id = sl.recipe JOIN subjects s ON s.id = sl.subject ORDER BY r.key, sl.side, sl.slot`,
+	},
+];
+
+/** Canonical dump lines `[table, ...values]`, optionally for one table only. */
+export function* dumpLines(
+	db: DatabaseSync,
+	table?: string,
+): Generator<string> {
+	const tables =
+		table === undefined
+			? DUMP_TABLES
+			: DUMP_TABLES.filter((t) => t.table === table);
+	if (tables.length === 0)
+		throw new Error(
+			`no content table ${table}; tables: ${DUMP_TABLES.map((t) => t.table).join(", ")}`,
+		);
+	for (const t of tables) {
+		const statement = db.prepare(t.sql);
+		statement.setReturnArrays(true);
+		for (const row of statement.iterate() as Iterable<SQLInputValue[]>) {
+			yield canonicalJson([t.table, ...(row as Json[])]);
+		}
+	}
+}
+
+/** `content_hash`: the sha256 of the canonical dump, one line per row (DESIGN §5.7). */
+export function contentHash(db: DatabaseSync): string {
+	const hash = createHash("sha256");
+	for (const line of dumpLines(db)) hash.update(`${line}\n`, "utf8");
+	return hash.digest("hex");
+}

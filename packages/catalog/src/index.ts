@@ -32,14 +32,3 @@ export {
 	type Status,
 	UpstreamEntry,
 } from "./schema.ts";
-export {
-	type Channel,
-	channelOf,
-	compareVersions,
-	lineOf,
-	parseVersion,
-	type Stage,
-	slugId,
-	type Version,
-	versionId,
-} from "./version.ts";

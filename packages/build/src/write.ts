@@ -1,0 +1,230 @@
+import { rm } from "node:fs/promises";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { canonicalJson, DATA_DDL, DATA_DDL_LATE } from "@gtnh-almanac/schema";
+import { contentHash } from "./dump.ts";
+import type { Model } from "./model.ts";
+
+const bit = (value: boolean) => (value ? 1 : 0);
+const bitOrNull = (value: boolean | null) =>
+	value === null ? null : bit(value);
+const byKey = <T>(map: ReadonlyMap<string, T>) =>
+	[...map.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
+export interface WriteResult {
+	contentHash: string;
+	/** Problems `PRAGMA foreign_key_check` and `integrity_check` found; empty for a sound file. */
+	integrity: string[];
+}
+
+/**
+ * Writes `data.sqlite`: in memory with foreign keys on, rows in key order, the index and FTS last,
+ * then `VACUUM INTO` the output path (DESIGN §5.1). `dataset` gets `content_hash` added.
+ */
+export async function writeData(
+	model: Model,
+	dataset: ReadonlyMap<string, string>,
+	outPath: string,
+): Promise<WriteResult> {
+	const db = new DatabaseSync(":memory:");
+	db.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = OFF;");
+	db.exec(DATA_DDL);
+
+	const ids = new Map<string, number>();
+	const subjects = [...model.subjects.values()].sort((a, b) =>
+		a.kind < b.kind
+			? -1
+			: a.kind > b.kind
+				? 1
+				: a.key < b.key
+					? -1
+					: a.key > b.key
+						? 1
+						: 0,
+	);
+	const id = (ref: string) => {
+		const value = ids.get(ref);
+		if (value === undefined) throw new Error(`no subject ${ref}`);
+		return value;
+	};
+	const insert = (sql: string) => {
+		const statement = db.prepare(sql);
+		return (...values: SQLInputValue[]) => statement.run(...values);
+	};
+
+	db.exec("BEGIN");
+	const subject = insert(
+		"INSERT INTO subjects (id, kind, key) VALUES (?, ?, ?)",
+	);
+	subjects.forEach((s, i) => {
+		ids.set(`${s.kind}:${s.key}`, i + 1);
+		subject(i + 1, s.kind, s.key);
+	});
+
+	const item = insert("INSERT INTO items VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+	for (const [key, r] of byKey(model.items)) {
+		item(
+			id(`item:${key}`),
+			r.registry,
+			r.meta,
+			r.modId,
+			bit(r.inNei),
+			r.neiIndex,
+			r.maxStack,
+			bitOrNull(r.block),
+			r.unlocalized,
+		);
+	}
+	const stack = insert("INSERT INTO stacks VALUES (?, ?, ?)");
+	for (const [key, s] of byKey(model.stacks))
+		stack(id(`stack:${key}`), id(`item:${s.item}`), s.nbt);
+
+	const fluid = insert("INSERT INTO fluids VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+	for (const [key, f] of byKey(model.fluids)) {
+		fluid(
+			id(`fluid:${key}`),
+			f.modId,
+			f.temperature,
+			f.density,
+			f.viscosity,
+			f.luminosity,
+			bit(f.gaseous),
+			f.color,
+			f.unlocalized,
+		);
+	}
+
+	const oreMember = insert("INSERT INTO ore_members VALUES (?, ?, ?)");
+	for (const [ore, members] of byKey(model.oreMembers)) {
+		for (const [, m] of byKey(members))
+			oreMember(id(`ore:${ore}`), m.registry, m.meta);
+	}
+	const choiceMember = insert("INSERT INTO choice_members VALUES (?, ?, ?)");
+	for (const [key, members] of byKey(model.choices))
+		members.forEach((m, i) => choiceMember(id(`choice:${key}`), i, id(m)));
+
+	const name = insert("INSERT INTO names VALUES (?, ?, ?, ?)");
+	const searchRows: [string, string, string, string][] = [];
+	for (const ref of [...model.names.keys()].sort()) {
+		const s = model.subjects.get(ref);
+		for (const [lang, n] of byKey(model.names.get(ref) ?? new Map())) {
+			name(id(ref), lang, n.name, n.source);
+			if (s !== undefined) searchRows.push([n.name, s.kind, s.key, lang]);
+		}
+	}
+
+	const recipeCounts = new Map<string, number>();
+	for (const r of model.recipes.values())
+		recipeCounts.set(r.category, (recipeCounts.get(r.category) ?? 0) + 1);
+	const category = insert(
+		"INSERT INTO categories VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	);
+	for (const [key, c] of byKey(model.categories)) {
+		category(
+			id(`category:${key}`),
+			c.native,
+			c.source,
+			c.family,
+			c.modId,
+			c.handlerClass,
+			bit(c.grid),
+			c.readMode,
+			bit(c.truncated),
+			recipeCounts.get(key) ?? 0,
+		);
+	}
+	const machine = insert("INSERT INTO category_machines VALUES (?, ?, ?, ?)");
+	for (const [key, list] of byKey(model.machines)) {
+		for (const m of list)
+			machine(id(`category:${key}`), id(m.ref), m.ordinal, bit(m.multiblock));
+	}
+
+	const recipe = insert(
+		"INSERT INTO recipes VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	);
+	const slot = insert("INSERT INTO slots VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+	byKey(model.recipes).forEach(([key, r], i) => {
+		recipe(
+			i + 1,
+			key,
+			id(`category:${r.category}`),
+			r.eut,
+			r.ticks,
+			r.special,
+			r.width,
+			r.height,
+			r.copies,
+			bit(r.displayOnly),
+			bit(r.hidden),
+			r.extra,
+		);
+		for (const s of r.slots)
+			slot(
+				i + 1,
+				s.side,
+				s.slot,
+				id(`${s.kind}:${s.key}`),
+				s.amount,
+				bit(s.consumed),
+				s.chance,
+				s.nbt,
+			);
+	});
+
+	const mod = insert("INSERT INTO mods VALUES (?, ?, ?, ?, ?)");
+	for (const [key, m] of byKey(model.mods))
+		mod(key, m.name, m.version, bit(m.onServer), bit(m.onClient));
+	const collector = insert("INSERT INTO collectors VALUES (?, ?, ?, ?, ?, ?)");
+	const collectors = [...model.collectors].sort((a, b) =>
+		a.side < b.side
+			? -1
+			: a.side > b.side
+				? 1
+				: a.collector < b.collector
+					? -1
+					: a.collector > b.collector
+						? 1
+						: 0,
+	);
+	for (const c of collectors)
+		collector(
+			c.side,
+			c.collector,
+			c.status,
+			c.rows,
+			c.ms,
+			canonicalJson(c.notes),
+		);
+	db.exec("COMMIT");
+
+	db.exec(DATA_DDL_LATE);
+	db.exec("BEGIN");
+	const search = insert(
+		"INSERT INTO search (name, kind, key, lang) VALUES (?, ?, ?, ?)",
+	);
+	for (const row of searchRows) search(...row);
+	db.exec("COMMIT");
+
+	const hash = contentHash(db);
+	const datasetRow = insert("INSERT INTO dataset VALUES (?, ?)");
+	for (const [key, value] of byKey(
+		new Map([...dataset, ["content_hash", hash]]),
+	))
+		datasetRow(key, value);
+
+	const integrity = [
+		...db
+			.prepare("PRAGMA foreign_key_check")
+			.all()
+			.map((r) => `foreign key: ${JSON.stringify(r)}`),
+		...db
+			.prepare("PRAGMA integrity_check")
+			.all()
+			.map((r) => String(Object.values(r)[0]))
+			.filter((v) => v !== "ok"),
+	];
+
+	await rm(outPath, { force: true });
+	db.prepare("VACUUM INTO ?").run(outPath);
+	db.close();
+	return { contentHash: hash, integrity };
+}

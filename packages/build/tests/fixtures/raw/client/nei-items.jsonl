@@ -1,0 +1,7 @@
+{"index":0,"stack":{"r":"minecraft:iron_ingot","m":0,"n":1},"maxStack":64,"block":false,"mod":"minecraft"}
+{"index":1,"stack":{"r":"minecraft:planks","m":0,"n":1},"maxStack":64,"block":true,"mod":"minecraft"}
+{"index":2,"stack":{"r":"gregtech:gt.metaitem.01","m":17032,"n":1},"maxStack":64,"block":false,"mod":"gregtech"}
+{"index":3,"stack":{"r":"IC2:itemBatRE","m":26,"n":1,"nbt":{"charge":{"d":"40c3880000000000"}}},"maxStack":1,"block":false,"mod":"IC2"}
+{"index":4,"stack":{"r":"IC2:itemBatRE","m":26,"n":1},"maxStack":1,"block":false,"mod":"IC2"}
+{"index":5,"stack":{"r":"minecraft:stick","m":0,"n":1},"maxStack":64,"block":false,"mod":"minecraft"}
+{"index":6,"stack":{"r":"minecraft:wool","m":32767,"n":1},"maxStack":64,"block":true,"mod":"minecraft"}

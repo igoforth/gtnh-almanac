@@ -1,3 +1,12 @@
+import {
+	channelOf,
+	compareVersions,
+	lineOf,
+	parseVersion,
+	slugId,
+	type Version,
+	versionId,
+} from "@gtnh-almanac/schema";
 import { z } from "zod";
 import { jdkFor } from "./jdk.ts";
 import { assignStatus } from "./policy.ts";
@@ -7,15 +16,6 @@ import {
 	type Status,
 	UpstreamEntry,
 } from "./schema.ts";
-import {
-	channelOf,
-	compareVersions,
-	lineOf,
-	parseVersion,
-	slugId,
-	type Version,
-	versionId,
-} from "./version.ts";
 
 export class CatalogError extends Error {
 	override name = "CatalogError";

@@ -1,5 +1,10 @@
+import {
+	compareVersions,
+	lineOf,
+	type Version,
+	versionId,
+} from "@gtnh-almanac/schema";
 import type { ReleaseOverride, Status } from "./schema.ts";
-import { compareVersions, lineOf, type Version, versionId } from "./version.ts";
 
 export interface Assignment {
 	status: Status;

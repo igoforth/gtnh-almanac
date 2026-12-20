@@ -156,7 +156,7 @@ CREATE TABLE items (
   subject INTEGER PRIMARY KEY REFERENCES subjects (id),
   registry TEXT NOT NULL, meta INTEGER NOT NULL, mod_id TEXT,
   in_nei INTEGER NOT NULL, nei_index INTEGER,          -- nei_index: list position, presentation only
-  max_stack INTEGER, block INTEGER NOT NULL,
+  max_stack INTEGER, block INTEGER,                   -- NULL when only the server saw the item (no NEI entry)
   unlocalized TEXT                                     -- getUnlocalizedName(stack), the key for static name resolution
 ) STRICT;
 
@@ -331,7 +331,8 @@ All key derivation lives in `packages/schema/src/identity/`, with golden tests. 
 
 - **Fluid key:** the Forge fluid name (`Fluid.getName()`). The exporter resolves NEI fluid display items (`NotEnoughItems:neiFluidDisplay`, GT fluid display items) to fluid names through `FluidRegistry` inside the JVM. Containers (buckets, cells) stay items.
 - **Ore key:** the ore dictionary name, exactly as registered.
-- **Choice key:** `h16` of the sha256 of the member refs (`<kind>:<key>`), sorted and joined with `\n`. A choice is an alternative list that is not an ore name: NEI permutations, GT `mOreDictAlt`, `mAltFluidInputs`. An input whose alternatives equal an ore name's members exactly, or that came from an ore-dictionary list (§12.3), becomes an `ore` slot.
+- **Choice key:** `h16` of the sha256 of the member refs (`<kind>:<key>`), sorted and joined with `\n`. A choice is an alternative list that is not an ore name: NEI permutations, GT `mOreDictAlt`, `mAltFluidInputs`. An input whose alternatives equal an ore name's members exactly, or that came from an ore-dictionary list (§12.3), becomes an `ore` slot. An exact match counts only when exactly one ore name has that member set.
+- **Wildcard inputs and lists of one.** A single input with meta 32767 is an alternative list over `<registry>@32767`. It becomes the `ore` slot whose members are exactly that, under the same rule, and otherwise a one-member choice. An alternative list with one distinct member is that member.
 
 ### 6.3 Categories
 
@@ -349,8 +350,9 @@ All key derivation lives in `packages/schema/src/identity/`, with golden tests. 
 ### 6.4 Recipes
 
 - **Content key:** `h16(sha256(canonicalJSON(["recipe", category, width, height, eut, ticks, special, extra, slots])))`, where `slots` is `[[side, slot, kind, key, amount, consumed, chance], …]` in stored order and absent values are `null`. `extra` is part of identity. Descriptive data goes in separate tables instead of `extra`.
-- **Slot order:** registry families keep the game's array order, because order can carry meaning (GT assembly line inputs). NEI grid pages use the grid index 0–8. NEI non-grid pages are sorted by `(side, kind, key, amount, consumed, chance)` and renumbered, because NEI's permutation order is not a property of the recipe.
-- **Duplicates:** rows with equal content in one category merge into one row with `copies = n`. Rows that differ in anything stay separate, including recipes that differ only in ticks or EU/t.
+- **Slot order:** registry families keep the game's array order, because order can carry meaning (GT assembly line inputs). The slot number is the raw array index, and an empty (`null`) position leaves a gap; for shaped crafting the gap is the shape. NEI grid pages use the grid index 0–8; inputs without one are sorted and numbered from 9. NEI non-grid pages are sorted by `(side, kind, key, amount, consumed, chance)` and renumbered, because NEI's permutation order is not a property of the recipe.
+- **Stored order** (the order of `slots` in the content key): side `in`, then `out`, then `other`, then slot number. `consumed` enters the key as `0`/`1`.
+- **Duplicates:** rows with equal content in one category merge into one row with `copies = n`. Rows that differ in anything stay separate, including recipes that differ only in ticks or EU/t. The attributes of merged copies combine so that input order cannot change them: `display_only` and `hidden` are set only when every copy has them, and each slot keeps the smallest data `nbt` (`NULL` first).
 - **Collisions:** equal keys with different canonical content fail G2. With 64-bit keys and 10⁶ recipes, the chance of a collision is about 3·10⁻⁸.
 - `display_only` and `hidden` are attributes, not identity.
 - **Comparison key** (for gate G5 only, never stored as identity): `h16(sha256(canonicalJSON(["cmp", gtMap, ins, outs, eut, ticks])))`. `gtMap` is the canonical GT map (§6.3); for an NEI GT page it comes from the recipe map its handler wraps. `ins` and `outs` are `[kind, key, amount]` sorted, where an ore or choice slot compares by its sorted member set. Chance, consumed flags, alternatives beyond membership and `extra` are left out, because NEI GT pages lack them.
@@ -383,8 +385,10 @@ The exporter and the static readers write raw input. It is the cache that lets t
 ```
 
 - **JSONL:** one record per line, gzip-compressed with `java.util.zip` (JDK only). Each file is written as `*.part` and renamed when closed. `done` is written last, and a side counts only when `done` exists.
-- **`run.json`:** `{side, format, exporter: {tree, jarSha256}, java, lang, release, startedAt, finishedAt, status: "ok" | "failed", mods: [{id, name, version}], collectors: [{id, status, rows, ms, notes: []}]}`. The harness passes `exporter.tree` and `release` to the JVM as `-Dalmanac.*` properties. `exporter.tree` is `tree(exporter/src/main)`. The builder refuses raw input whose `exporter.tree` differs from the tree in its `gameKey` (§10).
-- **Stack form:** `{"r": "<registry>", "m": <meta>, "n": <count>, "nbt": {…}?}`. **Fluid form:** `{"f": "<fluid name>", "l": <litres>}`. **Alternatives:** `{"any": [stack | fluid, …], "ore": "<name>"?, "n": <count>}`. Chances are integers in 1/10000.
+- **`run.json`:** `{side, format, exporter: {tree, jarSha256}, java, lang, release, startedAt, finishedAt, status: "ok" | "failed", collectors: [{id, status, rows, ms, notes: []}]}`. The loaded mods are the `mods` collector's records, not a `run.json` field. The harness passes `exporter.tree` and `release` to the JVM as `-Dalmanac.*` properties. `exporter.tree` is `tree(exporter/src/main)`. The builder refuses raw input whose `exporter.tree` differs from the tree in its `gameKey` (§10).
+- **Stack form:** `{"r": "<registry>", "m": <meta>, "n": <count>, "nbt": {…}?}`. **Fluid form:** `{"f": "<fluid name>", "l": <litres>}`. **Alternatives:** `{"any": [stack | fluid, …], "ore": "<name>"?, "n": <count>}`. **Slot:** `{"i": stack | fluid | alternatives, "chance"?: <1/10000>, "consumed"?: false, "grid"?: 0–8}`; slot arrays hold `null` at empty positions. Chances are integers in 1/10000. Raw records carry facts only: a zero-size GT stack is written with `"n": 0`, and the builder turns it into `amount = 1, consumed = 0`.
+- `nei-pages` records carry an `index`, which `nei-recipes.page` refers to. `nei-items` records carry the list position as `index`. Both are explicit fields, so line order never matters (G6).
+- The builder also reads `<collector>.jsonl` without gzip, which is how the synthetic fixtures in `packages/build/tests/fixtures/raw/` are written.
 - Each collector's record schema is a zod schema in `packages/schema/src/raw/<collector>.ts`. That file is the contract, and changing it is a schema change (§5.6 rules apply to raw formats through `run.json.format`).
 
 ## 8. Storage decision record
@@ -433,7 +437,7 @@ Two further criteria also favour SQLite: lazy HTTP access (a range-request VFS c
 
 **Search and CJK.** `search` is an FTS5 trigram index over every `names` row. Trigram does not match 2-character CJK queries such as 钢板, while `LIKE '%钢板%'` on `names` does (checked 2026-12-20). Consumers use `LIKE` for queries shorter than 3 characters. A dedicated CJK bigram table is Q11.
 
-**Consequences.** The schema is the consumer contract (§16). Output must stay readable by SQLite 3.53.4, and CI enforces this by opening fixture-built databases under Node 24. Size estimates (unverified, measured in M2 and M5): `data.sqlite` 150–250 MB, about 30–60 MB as zstd; `images.sqlite` 60–120 MB.
+**Consequences.** The schema is the consumer contract (§16). Output must stay readable by SQLite 3.53.4, and CI enforces this by opening fixture-built databases under Node 24. Size estimates (unverified, measured in M2 and M5): `data.sqlite` 150–250 MB, about 30–60 MB as zstd; `images.sqlite` 60–120 MB. M2 measured synthetic GT-only builds on Node 26.15.1 (2026-12-20): 10k recipes with 43k slots and 33k items gave 6.6 MB (1.5 MB as zstd) in 1.1 s at 210 MB peak RSS; 100k recipes with 434k slots and 95k items gave 35.6 MB (11.6 MB as zstd) in 8.0 s at 748 MB peak RSS. That is about 3.6 MB per 10k recipes at scale, before names, tooltips and FTS rows for a real item list (inferred).
 
 **Revisit when** a consumer needs cross-release analytics (add a derived Parquet/DuckDB export), a browser consumer needs range reads (tune `page_size` and serve through an HTTP VFS), or a release outgrows 1 GB.
 
@@ -500,6 +504,7 @@ buildKey  = sha256("build\n"  + gameKey + "\n" + staticKey + "\n" + tree(package
 - `exporterBuild` is the blob hash of `exporter/build.gradle.kts`, `dependencies.gradle` and `gradle.properties`. Exporter tests are outside the key.
 - `packages/harness/src/shape/` holds what decides what the game sees: `server.properties`, `options.txt`, JVM flags, the mod set and collector limits. Launching, supervision and logging live outside it, so a logging change does not relaunch any game.
 - `overridesFor(release)` is the canonical JSON of the `catalog/overrides.json` entries that apply to that release, such as disabled mods.
+- Release-id parsing and ordering live in `packages/schema` (`release.ts`), because the builder applies category aliases by release; `packages/catalog` imports them from there.
 - `packages/cli`, `packages/store` and `packages/gates` move or judge bytes without changing them, so they are outside every key. A gate change applies to the next build, and `almanac gate --all` re-evaluates published builds on demand.
 - `buildKey` covers no other release, so matrix jobs build in any order. The index job derives the cross-release changes afterwards from the `keys.jsonl.zst` files (§5.4a).
 - **Plan outcome per release**, compared with `pointers/<release>.json` and the raw objects that exist:

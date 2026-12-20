@@ -1,0 +1,3 @@
+{"shape":"shaped","width":2,"height":2,"in":[{"i":{"r":"minecraft:planks","m":32767,"n":1}},null,null,{"i":{"r":"minecraft:planks","m":32767,"n":1}}],"out":{"r":"minecraft:stick","m":0,"n":4}}
+{"shape":"shapeless","in":[{"i":{"any":[{"r":"gregtech:gt.metaitem.01","m":17032,"n":1},{"r":"IC2:itemPlates","m":4,"n":1}],"ore":"plateIron","n":1}},{"i":{"r":"minecraft:iron_ingot","m":0,"n":1}}],"out":{"r":"gregtech:gt.metaitem.01","m":32502,"n":1}}
+{"shape":"shaped","width":1,"height":2,"in":[{"i":{"r":"minecraft:wool","m":32767,"n":1}},{"i":{"r":"minecraft:stick","m":0,"n":1}}],"out":{"r":"minecraft:torch","m":0,"n":1}}

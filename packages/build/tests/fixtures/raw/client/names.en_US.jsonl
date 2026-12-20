@@ -1,0 +1,7 @@
+{"item":{"r":"minecraft:iron_ingot","m":0,"n":1},"name":"Iron Ingot","unlocalized":"item.ingotIron"}
+{"item":{"r":"gregtech:gt.metaitem.01","m":17032,"n":1},"name":"Iron Plate","unlocalized":"gt.metaitem.01.17032"}
+{"item":{"r":"IC2:itemBatRE","m":26,"n":1,"nbt":{"charge":{"d":"40C3880000000000"}}},"name":"RE-Battery (charged)","unlocalized":"ic2.itemBatRE"}
+{"item":{"r":"IC2:itemBatRE","m":26,"n":1},"name":"RE-Battery","unlocalized":"ic2.itemBatRE"}
+{"item":{"r":"minecraft:planks","m":0,"n":1},"name":"Oak Wood Planks","unlocalized":"tile.wood.oak"}
+{"item":{"r":"minecraft:stick","m":0,"n":1},"name":"Stick","unlocalized":"item.stick"}
+{"fluid":"molten.steel","name":"Molten Steel","unlocalized":"fluid.molten.steel"}

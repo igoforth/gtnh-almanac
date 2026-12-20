@@ -1,0 +1,3 @@
+{"name":"water","mod":"minecraft","temperature":295,"density":1000,"viscosity":1000,"luminosity":0,"gaseous":false,"color":16777215,"unlocalized":"fluid.tile.water"}
+{"name":"molten.steel","mod":"gregtech","temperature":1811,"density":1,"viscosity":1000,"luminosity":15,"gaseous":false,"color":8421504,"unlocalized":"fluid.molten.steel"}
+{"name":"steam","mod":"IC2","temperature":373,"density":-800,"viscosity":300,"luminosity":0,"gaseous":true,"color":16777215,"unlocalized":"fluid.steam"}

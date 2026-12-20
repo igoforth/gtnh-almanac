@@ -52,6 +52,7 @@ pnpm almanac gate 2.9.3                  # re-run the gates of the latest build 
 pnpm almanac promote 2.9.3 <buildKey>    # point a release at a stored build (rollback or reviewed promotion)
 pnpm almanac pull 2.9.3 --out ./gtnh-2.9.3.sqlite   # consumer download: verified, decompressed atomically
 pnpm almanac emit packdata 2.9.3 --out DIR          # alu brain's packdata files, generated from the database
+pnpm almanac build <raw> --out DIR       # one raw export dir -> data.sqlite, keys.jsonl.zst, report.json
 pnpm almanac dump <db> --table recipes   # canonical JSONL view of a table, for reading and diffing
 
 pnpm check                               # biome lint + format check (check:fix writes)

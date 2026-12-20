@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { Command, InvalidArgumentError } from "commander";
+import { runBuild } from "./commands/build.ts";
 import { parseStatuses, runCatalog } from "./commands/catalog.ts";
 import { runDiscover } from "./commands/discover.ts";
+import { runDump } from "./commands/dump.ts";
 
 const program = new Command("almanac")
 	.description(
@@ -34,6 +36,24 @@ program
 		},
 	)
 	.action(runCatalog);
+
+program
+	.command("build")
+	.description(
+		"build data.sqlite, keys.jsonl.zst and report.json from a raw export directory",
+	)
+	.argument("<raw>", "raw directory holding server/ and client/")
+	.requiredOption("--out <dir>", "output directory")
+	.action(runBuild);
+
+program
+	.command("dump")
+	.description(
+		"print a database's content as canonical JSONL, one [table, ...values] array per row",
+	)
+	.argument("<db>", "data.sqlite path")
+	.option("--table <name>", "only this table")
+	.action(runDump);
 
 try {
 	await program.parseAsync();

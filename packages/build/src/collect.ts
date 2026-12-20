@@ -1,0 +1,402 @@
+import {
+	canonicalNbt,
+	compareVersions,
+	gtCategoryKey,
+	neiCategoryKeys,
+	parseVersion,
+	type raw,
+	stackKey,
+	WILDCARD_META,
+} from "@gtnh-almanac/schema";
+import { z } from "zod";
+import aliasData from "../data/category-aliases.json" with { type: "json" };
+import { Model } from "./model.ts";
+import { type RawSideInput, readCollector, readSide } from "./raw.ts";
+import { expectedCollectors, REGISTRY_NEI_HANDLERS } from "./sources.ts";
+
+const Aliases = z.strictObject({
+	aliases: z.array(
+		z.strictObject({
+			/** The spelling older releases use. */
+			from: z.string().min(1),
+			/** The newest spelling: the canonical map id. */
+			to: z.string().min(1),
+			/** The alias applies to releases ordered before this one. */
+			before: z
+				.string()
+				.refine((v) => parseVersion(v) !== null, "not a version"),
+		}),
+	),
+});
+const ALIASES = Aliases.parse(aliasData).aliases;
+
+/** The canonical GT map id for a native spelling in `release` (DESIGN §6.3). */
+export function canonicalMapId(native: string, release: string): string {
+	const version = parseVersion(release);
+	if (version === null) return native;
+	for (const alias of ALIASES) {
+		const before = parseVersion(alias.before);
+		if (
+			alias.from === native &&
+			before !== null &&
+			compareVersions(version, before) < 0
+		)
+			return alias.to;
+	}
+	return native;
+}
+
+export interface Collected {
+	model: Model;
+	release: string;
+	languages: string[];
+	/** `<side>/<collector>` → rows that failed their schema. */
+	invalid: Record<string, number>;
+	errors: string[];
+	notes: string[];
+	/** NEI pages that draw a registry family: category → recipes seen there, for gate G5. */
+	crossCheck: Record<string, number>;
+}
+
+/** Reads a raw export and fills the model, taking each domain from its source (DESIGN §4). */
+export async function collect(rawDir: string): Promise<Collected> {
+	const server = await readSide(rawDir, "server");
+	const client = await readSide(rawDir, "client");
+	const sides = [server, client].filter(
+		(s): s is RawSideInput => typeof s !== "string",
+	);
+	const releases = [...new Set(sides.map((s) => s.run.release))];
+	if (releases.length === 0) throw new Error(`${rawDir}: neither side ran`);
+	if (releases.length > 1)
+		throw new Error(
+			`${rawDir}: the sides disagree on the release (${releases.join(", ")})`,
+		);
+	const release = releases[0] as string;
+
+	const model = new Model();
+	const out: Collected = {
+		model,
+		release,
+		languages: [],
+		invalid: {},
+		errors: [],
+		notes: [],
+		crossCheck: {},
+	};
+
+	for (const [side, input] of [
+		["server", server],
+		["client", client],
+	] as const) {
+		const expected = expectedCollectors(side);
+		if (typeof input === "string") {
+			for (const id of expected)
+				model.collectors.push({
+					side,
+					collector: id,
+					status: "absent",
+					rows: 0,
+					ms: 0,
+					notes: [input],
+				});
+			continue;
+		}
+		for (const c of input.run.collectors)
+			model.collectors.push({
+				side,
+				collector: c.id,
+				status: c.status,
+				rows: c.rows,
+				ms: c.ms,
+				notes: c.notes,
+			});
+		for (const id of expected) {
+			if (!input.run.collectors.some((c) => c.id === id)) {
+				model.collectors.push({
+					side,
+					collector: id,
+					status: "absent",
+					rows: 0,
+					ms: 0,
+					notes: ["not reported in run.json"],
+				});
+			}
+		}
+	}
+
+	const read = async <Id extends raw.RawCollectorId>(
+		input: RawSideInput | string,
+		id: Id,
+	) => {
+		if (typeof input === "string") return [];
+		const result = await readCollector(input, id);
+		if (result.invalid > 0) out.invalid[`${input.side}/${id}`] = result.invalid;
+		out.errors.push(...result.errors);
+		return result.records;
+	};
+
+	// Mods: both sides.
+	for (const [side, input] of [
+		["server", server],
+		["client", client],
+	] as const) {
+		for (const mod of await read(input, "mods")) {
+			const row = model.mods.get(mod.id) ?? {
+				name: mod.name,
+				version: mod.version,
+				onServer: false,
+				onClient: false,
+			};
+			if (side === "server") row.onServer = true;
+			else row.onClient = true;
+			if (row.version !== mod.version)
+				out.notes.push(
+					`mod ${mod.id}: server ${row.version}, client ${mod.version}`,
+				);
+			model.mods.set(mod.id, row);
+		}
+	}
+
+	for (const f of await read(server, "fluids")) {
+		model.subject("fluid", f.name);
+		model.fluids.set(f.name, {
+			modId: f.mod,
+			temperature: f.temperature,
+			density: f.density,
+			viscosity: f.viscosity,
+			luminosity: f.luminosity,
+			gaseous: f.gaseous,
+			color: f.color,
+			unlocalized: f.unlocalized,
+		});
+	}
+
+	for (const o of await read(server, "oredict")) model.addOre(o.ore, o.members);
+
+	// The item catalog first: NEI's own NBT entries decide which NBT is identity.
+	const neiItems = (await read(client, "nei-items")).sort(
+		(a, b) => a.index - b.index,
+	);
+	let wildcardItems = 0;
+	for (const entry of neiItems) {
+		const s = entry.stack;
+		if (s.m === WILDCARD_META) {
+			wildcardItems++;
+			continue;
+		}
+		const key = model.item(s.r, s.m);
+		const row = model.items.get(key);
+		if (row === undefined) continue;
+		row.maxStack ??= entry.maxStack;
+		row.block ??= entry.block;
+		if (entry.mod !== null) row.modId = entry.mod;
+		if (s.nbt === undefined) {
+			row.inNei = true;
+			row.neiIndex ??= entry.index;
+		} else {
+			const nbt = canonicalNbt(s.nbt);
+			const stack = stackKey(key, nbt);
+			model.neiStacks.add(stack);
+			model.stack(stack, key, nbt);
+		}
+	}
+	if (wildcardItems > 0)
+		out.notes.push(
+			`nei-items: ${wildcardItems} entries with the wildcard meta left out`,
+		);
+
+	if (typeof client !== "string") {
+		const lang = client.run.lang;
+		out.languages.push(lang);
+		let dataNbtNames = 0;
+		for (const n of await read(client, "names")) {
+			if ("fluid" in n) {
+				model.addName(model.subject("fluid", n.fluid), lang, n.name);
+				continue;
+			}
+			if (n.item.m === WILDCARD_META) continue;
+			const r = model.resolveStack({ ...n.item, n: 1 });
+			if (r.nbt !== null) {
+				dataNbtNames++;
+				continue;
+			}
+			model.addName(`${r.kind}:${r.key}`, lang, n.name);
+			const row = r.kind === "item" ? model.items.get(r.key) : undefined;
+			if (row !== undefined) row.unlocalized ??= n.unlocalized;
+		}
+		if (dataNbtNames > 0)
+			out.notes.push(
+				`names: ${dataNbtNames} names of stacks whose NBT is not identity left out`,
+			);
+	}
+
+	// GT recipe maps: map records first, wherever they sit in the file.
+	const gt = await read(server, "gregtech-maps");
+	const mapKey = (native: string) =>
+		gtCategoryKey(canonicalMapId(native, release));
+	const registryCategory = (
+		native: string,
+		family: string,
+		modId: string,
+		grid = false,
+	) => ({
+		native,
+		source: "registry" as const,
+		family,
+		modId,
+		handlerClass: null,
+		grid,
+		readMode: "registry" as const,
+		truncated: false,
+	});
+	for (const r of gt) {
+		if (r.type !== "map") continue;
+		const key = mapKey(r.id);
+		model.category(key, registryCategory(r.id, "gregtech", "gregtech"));
+		for (const m of r.machines) {
+			const s = model.resolveStack({ ...m.stack, n: 1 });
+			model.addMachine(key, `${s.kind}:${s.key}`, m.multiblock);
+		}
+	}
+	for (const r of gt) {
+		if (r.type !== "recipe") continue;
+		const key = mapKey(r.map);
+		if (!model.categories.has(key)) {
+			model.category(key, registryCategory(r.map, "gregtech", "gregtech"));
+			out.notes.push(
+				`gregtech-maps: recipes name map ${r.map}, which has no map record`,
+			);
+		}
+		model.addRecipe(
+			{
+				category: key,
+				eut: r.eut,
+				ticks: r.ticks,
+				special: r.special,
+				extra: r.extra,
+				displayOnly: r.fake,
+				hidden: r.hidden,
+			},
+			[...model.orderedSlots("in", r.in), ...model.orderedSlots("out", r.out)],
+		);
+	}
+
+	const crafting = await read(server, "crafting");
+	if (crafting.length > 0)
+		model.category(
+			"minecraft:crafting",
+			registryCategory("minecraft:crafting", "crafting", "minecraft", true),
+		);
+	for (const r of crafting) {
+		const output = model.slot("out", 0, { i: r.out });
+		model.addRecipe(
+			r.shape === "shaped"
+				? { category: "minecraft:crafting", width: r.width, height: r.height }
+				: { category: "minecraft:crafting" },
+			[...model.orderedSlots("in", r.in), output],
+		);
+	}
+
+	const smelting = await read(server, "smelting");
+	if (smelting.length > 0)
+		model.category(
+			"minecraft:smelting",
+			registryCategory("minecraft:smelting", "smelting", "minecraft"),
+		);
+	for (const r of smelting) {
+		model.addRecipe({ category: "minecraft:smelting" }, [
+			model.slot("in", 0, { i: r.in }),
+			model.slot("out", 0, { i: r.out }),
+		]);
+	}
+
+	// NEI pages: pages that draw a registry family are cross-check input only.
+	const pages = await read(client, "nei-pages");
+	const own = pages.filter(
+		(p) =>
+			p.gtMap === undefined &&
+			REGISTRY_NEI_HANDLERS[p.handlerClass] === undefined,
+	);
+	const keys = neiCategoryKeys(own);
+	const pageCategory = new Map<number, string>();
+	const crossCheckPage = new Map<number, string>();
+	for (const p of pages) {
+		const family =
+			p.gtMap === undefined
+				? REGISTRY_NEI_HANDLERS[p.handlerClass]
+				: mapKey(p.gtMap);
+		if (family !== undefined) crossCheckPage.set(p.index, family);
+	}
+	own.forEach((p, i) => {
+		const key = keys[i] as string;
+		if (model.categories.has(key))
+			model.collisions.categories.push(`${key}: two NEI pages`);
+		model.category(key, {
+			native:
+				p.handlerId ??
+				(p.overlay === undefined
+					? p.handlerClass
+					: `${p.handlerClass}/${p.overlay}`),
+			source: "nei",
+			family: "nei",
+			modId: p.mod ?? null,
+			handlerClass: p.handlerClass,
+			grid: p.grid,
+			readMode: p.read,
+			truncated: p.truncated,
+		});
+		pageCategory.set(p.index, key);
+		for (const m of p.machines) {
+			const s = model.resolveStack({ ...m, n: 1 });
+			model.addMachine(key, `${s.kind}:${s.key}`, false);
+		}
+	});
+	const gridPages = new Set(own.filter((p) => p.grid).map((p) => p.index));
+	let orphanRecipes = 0;
+	for (const r of await read(client, "nei-recipes")) {
+		const category = pageCategory.get(r.page);
+		if (category === undefined) {
+			const family = crossCheckPage.get(r.page);
+			if (family === undefined) orphanRecipes++;
+			else out.crossCheck[family] = (out.crossCheck[family] ?? 0) + 1;
+			continue;
+		}
+		let inputs = model.sortedSlots("in", r.in);
+		if (gridPages.has(r.page)) {
+			const placed = r.in.flatMap((s) =>
+				s !== null && s.grid !== undefined ? [model.slot("in", s.grid, s)] : [],
+			);
+			inputs = [
+				...placed,
+				...model.sortedSlots(
+					"in",
+					r.in.map((s) => (s?.grid === undefined ? s : null)),
+					9,
+				),
+			];
+		}
+		model.addRecipe(
+			{
+				category,
+				eut: r.eut,
+				ticks: r.ticks,
+				special: r.special,
+				displayOnly: r.fake,
+			},
+			[
+				...inputs,
+				...model.sortedSlots("out", r.out),
+				...model.sortedSlots("other", r.other),
+			],
+		);
+	}
+	if (orphanRecipes > 0)
+		out.notes.push(
+			`nei-recipes: ${orphanRecipes} recipes name a page that nei-pages does not list`,
+		);
+	if (model.clampedEut > 0)
+		out.notes.push(
+			`${model.clampedEut} recipes with negative EU/t clamped to 0`,
+		);
+	return out;
+}

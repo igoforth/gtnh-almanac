@@ -1,0 +1,6 @@
+{"index":0,"handlerClass":"gregtech.nei.GTNEIDefaultHandler","overlay":"gt.recipe.assembler","name":"Assembler","mod":"gregtech","gtMap":"gt.recipe.assembler","grid":false,"read":"all","truncated":false,"recipes":1,"machines":[{"r":"gregtech:gt.blockmachines","m":211,"n":1}]}
+{"index":1,"handlerClass":"codechicken.nei.recipe.ShapedRecipeHandler","overlay":"crafting","name":"Shaped Crafting","grid":true,"read":"all","truncated":false,"recipes":1,"machines":[]}
+{"index":2,"handlerClass":"codechicken.nei.recipe.FuelRecipeHandler","overlay":"fuel","name":"Fuel","mod":"NotEnoughItems","grid":false,"read":"all","truncated":false,"recipes":1,"machines":[{"r":"minecraft:furnace","m":0,"n":1}]}
+{"index":3,"handlerClass":"com.example.nei.MachineHandler","overlay":"machine","name":"Macerator","mod":"example","grid":false,"read":"all","truncated":false,"recipes":2,"machines":[{"r":"example:machine","m":0,"n":1}]}
+{"index":4,"handlerClass":"com.example.nei.MachineHandler","overlay":"machine","name":"Pulverizer","mod":"example","grid":false,"read":"all","truncated":false,"recipes":1,"machines":[{"r":"example:machine","m":1,"n":1}]}
+{"index":5,"handlerId":"craftingstation","handlerClass":"tconstruct.plugins.nei.CraftingStationHandler","name":"Crafting Station","mod":"TConstruct","grid":true,"read":"per-item","truncated":true,"recipes":1,"machines":[]}

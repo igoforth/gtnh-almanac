@@ -1,6 +1,6 @@
+import { parseVersion } from "@gtnh-almanac/schema";
 import { z } from "zod";
 import { LTS_JDKS } from "./jdk.ts";
-import { parseVersion } from "./version.ts";
 
 export const STATUSES = ["active", "pending", "on-demand", "excluded"] as const;
 export type Status = (typeof STATUSES)[number];
