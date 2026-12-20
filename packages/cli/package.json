@@ -1,0 +1,25 @@
+{
+  "name": "@gtnh-almanac/cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The almanac CLI; every workflow step calls it",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "almanac": "./dist/main.mjs"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gtnh-almanac/catalog": "workspace:*",
+    "commander": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:"
+  }
+}

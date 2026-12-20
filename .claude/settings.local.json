@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(rg:*)",
+      "Bash(fd:*)",
+      "Bash(ls:*)",
+      "Bash(cat:*)",
+      "Bash(pnpm check)",
+      "Bash(pnpm typecheck)",
+      "Bash(pnpm test)",
+      "Bash(pnpm almanac catalog:*)",
+      "Bash(pnpm almanac plan:*)",
+      "mcp__github__get_file_contents",
+      "mcp__github__list_releases",
+      "mcp__github__get_latest_release",
+      "mcp__github__list_commits"
+    ]
+  },
+  "sandbox": {
+    "enabled": true
+  }
+}

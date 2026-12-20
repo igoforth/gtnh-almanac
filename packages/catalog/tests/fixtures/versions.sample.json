@@ -1,0 +1,190 @@
+{
+  "2.9.3": {
+    "title": "Stable release",
+    "description": "Synthetic entry for 2.9.3.",
+    "releaseDate": "2026/12/13",
+    "maxJavaVersion": 26,
+    "mmc": {
+      "java8Url": "https://downloads.example/Multi_mc_downloads/GT_New_Horizons_2.9.3_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/Multi_mc_downloads/GT_New_Horizons_2.9.3_Java_17-26.zip"
+    },
+    "server": {
+      "java8Url": "https://downloads.example/ServerPacks/GT_New_Horizons_2.9.3_Server_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/ServerPacks/GT_New_Horizons_2.9.3_Server_Java_17-26.zip"
+    },
+    "client": {
+      "java8Url": "https://downloads.example/ClientPacks/GT_New_Horizons_2.9.3_Client_Java_8.zip"
+    },
+    "mobileUrl": "https://downloads.example/Mobile/GT_New_Horizons_2.9.3.mrpack"
+  },
+  "2.4.0": {
+    "title": "Stable release",
+    "description": "Synthetic entry for 2.4.0.",
+    "releaseDate": "2023/09/03",
+    "maxJavaVersion": 20,
+    "mmc": {
+      "java8Url": "https://downloads.example/Multi_mc_downloads/GT_New_Horizons_2.4.0_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/Multi_mc_downloads/GT_New_Horizons_2.4.0_Java_17-20.zip"
+    },
+    "server": {
+      "java8Url": "https://downloads.example/ServerPacks/GT_New_Horizons_2.4.0_Server_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/ServerPacks/GT_New_Horizons_2.4.0_Server_Java_17-20.zip"
+    },
+    "client": {
+      "java8Url": "https://downloads.example/ClientPacks/GT_New_Horizons_2.4.0_Client_Java_8.zip"
+    }
+  },
+  "2.9.0-RC-1": {
+    "title": "Beta release",
+    "description": "Synthetic entry for 2.9.0-RC-1.",
+    "releaseDate": "2026/09/25",
+    "maxJavaVersion": 26,
+    "mmc": {
+      "java8Url": "https://downloads.example/Multi_mc_downloads/betas/GT_New_Horizons_2.9.0-RC-1_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/Multi_mc_downloads/betas/GT_New_Horizons_2.9.0-RC-1_Java_17-26.zip"
+    },
+    "server": {
+      "java8Url": "https://downloads.example/ServerPacks/betas/GT_New_Horizons_2.9.0-RC-1_Server_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/ServerPacks/betas/GT_New_Horizons_2.9.0-RC-1_Server_Java_17-26.zip"
+    },
+    "client": {
+      "java8Url": "https://downloads.example/ClientPacks/betas/GT_New_Horizons_2.9.0-RC-1_Client_Java_8.zip"
+    }
+  },
+  "April fools 2025": {
+    "title": "Stable release",
+    "description": "Synthetic entry for Aprils_Fool_2025_Edition.",
+    "releaseDate": "2025/04/01",
+    "maxJavaVersion": 21,
+    "mmc": {
+      "java8Url": "https://downloads.example/Multi_mc_downloads/GT_New_Horizons_Aprils_Fool_2025_Edition_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/Multi_mc_downloads/GT_New_Horizons_Aprils_Fool_2025_Edition_Java_17-21.zip"
+    },
+    "server": {
+      "java8Url": "https://downloads.example/ServerPacks/GT_New_Horizons_Aprils_Fool_2025_Edition_Server_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/ServerPacks/GT_New_Horizons_Aprils_Fool_2025_Edition_Server_Java_17-21.zip"
+    },
+    "client": {
+      "java8Url": "https://downloads.example/ClientPacks/GT_New_Horizons_Aprils_Fool_2025_Edition_Client_Java_8.zip"
+    }
+  },
+  "2.9.0": {
+    "title": "Stable release",
+    "description": "Synthetic entry for 2.9.0.",
+    "releaseDate": "2026/10/31",
+    "maxJavaVersion": 26,
+    "mmc": {
+      "java8Url": "https://downloads.example/Multi_mc_downloads/GT_New_Horizons_2.9.0_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/Multi_mc_downloads/GT_New_Horizons_2.9.0_Java_17-26.zip"
+    },
+    "server": {
+      "java8Url": "https://downloads.example/ServerPacks/GT_New_Horizons_2.9.0_Server_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/ServerPacks/GT_New_Horizons_2.9.0_Server_Java_17-26.zip"
+    },
+    "client": {
+      "java8Url": "https://downloads.example/ClientPacks/GT_New_Horizons_2.9.0_Client_Java_8.zip"
+    }
+  },
+  "2.5.0-RC1": {
+    "title": "Beta release",
+    "description": "Synthetic entry for 2.5.0-RC1.",
+    "releaseDate": "2023/12/14",
+    "maxJavaVersion": 21,
+    "mmc": {
+      "java8Url": "https://downloads.example/Multi_mc_downloads/betas/GT_New_Horizons_2.5.0-RC1_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/Multi_mc_downloads/betas/GT_New_Horizons_2.5.0-RC1_Java_17-21.zip"
+    },
+    "server": {
+      "java8Url": "https://downloads.example/ServerPacks/betas/GT_New_Horizons_2.5.0-RC1_Server_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/ServerPacks/betas/GT_New_Horizons_2.5.0-RC1_Server_Java_17-21.zip"
+    },
+    "client": {
+      "java8Url": "https://downloads.example/ClientPacks/betas/GT_New_Horizons_2.5.0-RC1_Client_Java_8.zip"
+    }
+  },
+  "2.4.1": {
+    "title": "Beta release",
+    "description": "Synthetic entry for 2.4.1.",
+    "releaseDate": "2023/09/25",
+    "maxJavaVersion": 20,
+    "mmc": {
+      "java8Url": "https://downloads.example/Multi_mc_downloads/betas/GT_New_Horizons_2.4.1_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/Multi_mc_downloads/betas/GT_New_Horizons_2.4.1_Java_17-20.zip"
+    },
+    "server": {
+      "java8Url": "https://downloads.example/ServerPacks/betas/GT_New_Horizons_2.4.1_Server_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/ServerPacks/betas/GT_New_Horizons_2.4.1_Server_Java_17-20.zip"
+    },
+    "client": {
+      "java8Url": "https://downloads.example/ClientPacks/betas/GT_New_Horizons_2.4.1_Client_Java_8.zip"
+    }
+  },
+  "2.10.0-beta-1": {
+    "title": "Beta release",
+    "description": "Synthetic entry for 2.10.0-beta-1.",
+    "releaseDate": "2027/01/10",
+    "maxJavaVersion": 26,
+    "mmc": {
+      "java8Url": "https://downloads.example/Multi_mc_downloads/betas/GT_New_Horizons_2.10.0-beta-1_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/Multi_mc_downloads/betas/GT_New_Horizons_2.10.0-beta-1_Java_17-26.zip"
+    },
+    "server": {
+      "java8Url": "https://downloads.example/ServerPacks/betas/GT_New_Horizons_2.10.0-beta-1_Server_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/ServerPacks/betas/GT_New_Horizons_2.10.0-beta-1_Server_Java_17-26.zip"
+    },
+    "client": {
+      "java8Url": "https://downloads.example/ClientPacks/betas/GT_New_Horizons_2.10.0-beta-1_Client_Java_8.zip"
+    }
+  },
+  "2.8.0-rc-1": {
+    "title": "Beta release",
+    "description": "Synthetic entry for 2.8.0-rc-1.",
+    "releaseDate": "2025/09/21",
+    "maxJavaVersion": 24,
+    "mmc": {
+      "java8Url": "https://downloads.example/Multi_mc_downloads/betas/GT_New_Horizons_2.8.0-rc-1_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/Multi_mc_downloads/betas/GT_New_Horizons_2.8.0-rc-1_Java_17-24.zip"
+    },
+    "server": {
+      "java8Url": "https://downloads.example/ServerPacks/betas/GT_New_Horizons_2.8.0-rc-1_Server_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/ServerPacks/betas/GT_New_Horizons_2.8.0-rc-1_Server_Java_17-24.zip"
+    },
+    "client": {
+      "java8Url": "https://downloads.example/ClientPacks/betas/GT_New_Horizons_2.8.0-rc-1_Client_Java_8.zip"
+    }
+  },
+  "2.8.4": {
+    "title": "Stable release",
+    "description": "Synthetic entry for 2.8.4.",
+    "releaseDate": "2025/12/23",
+    "maxJavaVersion": 25,
+    "mmc": {
+      "java8Url": "https://downloads.example/Multi_mc_downloads/GT_New_Horizons_2.8.4_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/Multi_mc_downloads/GT_New_Horizons_2.8.4_Java_17-25.zip"
+    },
+    "server": {
+      "java8Url": "https://downloads.example/ServerPacks/GT_New_Horizons_2.8.4_Server_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/ServerPacks/GT_New_Horizons_2.8.4_Server_Java_17-25.zip"
+    },
+    "client": {
+      "java8Url": "https://downloads.example/ClientPacks/GT_New_Horizons_2.8.4_Client_Java_8.zip"
+    }
+  },
+  "2.9.0-beta-3": {
+    "title": "Beta release",
+    "description": "Synthetic entry for 2.9.0-beta-3.",
+    "releaseDate": "2026/09/06",
+    "maxJavaVersion": 26,
+    "mmc": {
+      "java8Url": "https://downloads.example/Multi_mc_downloads/betas/GT_New_Horizons_2.9.0-beta-3_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/Multi_mc_downloads/betas/GT_New_Horizons_2.9.0-beta-3_Java_17-26.zip"
+    },
+    "server": {
+      "java8Url": "https://downloads.example/ServerPacks/betas/GT_New_Horizons_2.9.0-beta-3_Server_Java_8.zip",
+      "java17_2XUrl": "https://downloads.example/ServerPacks/betas/GT_New_Horizons_2.9.0-beta-3_Server_Java_17-26.zip"
+    },
+    "client": {
+      "java8Url": "https://downloads.example/ClientPacks/betas/GT_New_Horizons_2.9.0-beta-3_Client_Java_8.zip"
+    }
+  }
+}

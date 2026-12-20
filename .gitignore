@@ -1,0 +1,9 @@
+node_modules
+dist
+.almanac/
+exporter/build
+exporter/.gradle
+.env
+.env.*
+!.env.example
+!.claude/settings.local.json

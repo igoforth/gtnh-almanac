@@ -1,0 +1,886 @@
+# gtnh-almanac design
+
+This document is normative. The research notes it draws on are in `docs/research/` (dated, not normative). When the code and this document disagree, fix one of them in the same PR. Research facts are dated. Facts not checked against a primary source are tagged `(unverified)`, and facts reasoned from code or docs without a direct check are tagged `(inferred)`. Unless a line says otherwise, research dates are 2026-12-20.
+
+Contents: 1 Scope · 2 What the two exporters bring · 3 Pipeline stages · 4 Source of truth per domain · 5 Data model · 6 Identity rules · 7 Raw format · 8 Storage decision record · 9 Where outputs live · 10 Run keys and reruns · 11 Harness · 12 Exporter mod · 13 CI workflows · 14 Quality gates · 15 Release catalog and support policy · 16 Consumer contract · 17 Open questions · 18 Build order
+
+---
+
+## 1. Scope
+
+**Goals**
+
+1. Export the static game data of every supported GTNH release into SQLite files, one set per release (§8). They must stay queryable in place by a Node 24 process that has no dependencies.
+2. Run everything in GitHub Actions on hosted `ubuntu-24.04` runners in a public repository: 4 vCPU, 16 GB RAM, 14 GB SSD (checked 2026-12-20), and about 19 GB free on `/` in practice (a `df` from an October 2025 image; not guaranteed). Local runs use the same CLI.
+3. Rerun every supported release automatically whenever the exporter, the normalizer or the schema changes. Each stage reruns only when its inputs changed (§10).
+4. Give everything in the data, including recipes, keys that stay stable across re-exports and across releases (§6).
+5. Keep a bad export from replacing a good one (§14).
+
+**Non-goals**
+
+- Production planning and solving. Consumers do that; the alu brain vendors gtnh-factory-flow's solver for it (`brain/vendor/gtnh-planner/`).
+- A website or a public API. Publication is the owner's call (§9).
+- Packs older than 2.4.0, experimental builds, NEI background and layout images, and hard-coded wiki stat tables (§15, §4).
+
+**Deliberate deviations from the workspace conventions** (`~/.local/src/CLAUDE.md`)
+
+- `exporter/` is a Gradle project that follows the GTNH mod template, as both source exporters do. The TS `packages/*` layout governs everything else.
+- Nothing in this project is a service, so there is no Postgres. The dataset is a set of files (§8).
+
+## 2. What the two exporters bring
+
+Both are MIT-licensed. alu is © 2026 oyaxira; gtnh-factory-flow is © 2026 Samiracle64 and © 2026 jackwrichards, and its sub-project has no licence file of its own, so it is covered by the repository root licence (inferred). Ported code keeps these notices in `NOTICE`.
+
+| Capability | alu_gtnh_aiplayer @ `be67f2f` | gtnh-calc-oracle (gtnh-factory-flow @ `e493e36`) | gtnh-almanac takes |
+|---|---|---|---|
+| Where it runs | A client joined to a dedicated server, reading NEI | A dedicated server reading registries, plus a client icon pass at the main menu | Both, in one job: server collectors, then a client that joins that server |
+| GT recipes | Through the NEI handler cache (`GTNEIDefaultHandler.getCache()` → `mRecipe`), with eut/ticks/special/fake | `RecipeMap.ALL_RECIPE_MAPS` directly: chances, inputChance, non-consumed inputs, alternatives, fluid alternatives, catalysts with a multiblock flag, fusion startup EU, overclock variants from GT's own calculator | Oracle's direct read, plus NEI's counts and keys as a cross-check |
+| Other recipes | Every NEI page (~296k recipes in 2.9.0), but the non-GT pages lack energy and duration, fluids are drawn as items with a runtime meta, and alternatives are capped at 12 | Crafting, furnace, Thaumcraft, bees, crops, mobs, ore veins | Registry reads for those families; NEI for every other page, with full alternative lists and fluids resolved to names |
+| Items and names | NEI item list (63,678 lines), names from a second launch in a second language | Names only as they appear inside recipes | NEI item list with en_US names and unlocalized keys; other languages resolved statically (§12.5) |
+| Structures, Chisel, tooltips | StructureLib through BlockRenderer6343, CarvingUtils, Shift/Ctrl hover capture | — | alu's code |
+| Icons | 32 px cells in 2048² sheets, alpha recovered by drawing each item on black and on white | 256 px PNG per stack (the item fills the central 128 px, inferred), GL state saved and restored per icon, GT tint fix, cells drawn over their empty base, blank/magenta filter, fluid icons | alu's alpha recovery and cell size, plus the oracle's GL hygiene, fixes, filters and fluid icons |
+| Static files | Quest book, GuideNH, block textures read straight from the pack zip (Python) | Raw mod-jar textures as icon fallback | alu's readers, ported to TypeScript |
+| Run supervision | Tick-driven readiness (NEI loaded, handler count stable ≥600 ticks, ≥1200 ticks in world), `export.ok`/`export.failed`, 90 s shutdown watchdog | Fail-fast log patterns, restart on exit 134/137 or OOM, adapter status per adapter | Both |
+| Launch | Python launcher reading Prism `patches/` | Node launcher with library fallback hosts, Docker + Xvfb + Mesa | Upstream's own CI stack first (prism-bootstrap + HeadlessNH, §11.4); a TypeScript launcher combining both as the fallback; Xvfb + llvmpipe on the runner |
+
+**Lessons that became rules**
+
+- The oracle's CI workflow is a "decoy (no runner)". Real exports ran by hand in WSL, using scripts kept outside the repository. Here every step is an `almanac` command in this repository, and CI is the only publisher.
+- The oracle's recipe ids hashed `GTRecipe.toString()`, which is a JVM identity hash. Its other recipes were numbered in game order, so every export re-minted about 37,000 ids, which led to a carry-over script and hand "grafts". Here keys come from content or from natural names (§6), with no ledger and no grafts.
+- The oracle reflected MCP field names (`recipeWidth`, `thePlayer`), and those names do not exist in a production client (inferred). Here reflection on vanilla and Forge uses both MCP and SRG names.
+- The oracle's special-case map ids (`gtpp.recipe.lftr.sparging` …) used `.equals` and would silently stop matching after GT++ merged into GT in 2.9.0-RC-1 (inferred). Here special-case ids are declared, and a declared id that is missing from a release produces a collector note and a G5 warning.
+- A pass order in factory-flow's orchestrator turned the fluid-alpha fix into a no-op (checked by the research). Here stage order lives in one orchestrator function with a test.
+- factory-flow once sorted its manifest by `publishedAt`, which handed everyone 2.8.4. Here the index is ordered by version.
+- factory-flow had a second dedup by signature without ticks/EU, which dropped real recipes (inferred). Here only exact duplicates merge, into a `copies` count.
+- alu's recipe refs are line numbers, and its icons and tooltips are tied to `items.jsonl` through `itemsSha1`. Here every row is keyed by identity.
+- alu notes that some mods fix their names at startup, so it launches twice for two languages (`NeiExport.names`). Here the client records each name's unlocalized key, other languages resolve statically from lang files, and a second-language launch is an optional check that measures how often static resolution disagrees with the game (§12.5).
+
+## 3. Pipeline stages
+
+`almanac export <release>` runs one release through the stages below. A single orchestrator function in `packages/cli` owns the order. Each stage is also its own subcommand.
+
+| # | Stage | Runs | Input | Output | Skipped when |
+|---|---|---|---|---|---|
+| 1 | resolve | Node | `catalog/releases.json`, store pointers | Plan entry: which stages to run (§10) | — |
+| 2 | fetch | Node | Mirror object or upstream URL | Verified zips in the cache, unpacked `work/<release>/{server,client}` | No later stage needs the pack (outcome `build`) |
+| 3 | game | Server JVM, then client JVM | Unpacked packs, exporter jar, JDK | `raw/<release>/game/<gameKey>/{server,client}/…` | `gameKey` raw exists |
+| 4 | static | Node | Unpacked client pack | `raw/<release>/static/<staticKey>/…` | `staticKey` raw exists |
+| 5 | build | Node | game raw, static raw | `data.sqlite`, `images.sqlite`, `keys.jsonl.zst`, `report.json` | `buildKey` equals the pointer's |
+| 6 | gate | Node | New DBs, baselines (§14) | Gate results in `report.json` | — |
+| 7 | publish | Node | Passing build | `db/<release>/<buildKey>/…`, then `pointers/<release>.json` | Gates failed: written to `rejected/` |
+| 8 | index | Node, once per workflow run | All pointers, `keys.jsonl.zst` files | Missing `changes.sqlite` (§5.4a), `index.json`, job summary, failure issues | — |
+
+Inside the game stage:
+
+1. Boot the dedicated server with the exporter jar. The server writes `server/ready` on `FMLServerStartedEvent`, then runs the server collectors on a worker thread. Then it writes `server/run.json` and `server/done`. The server keeps running.
+2. After `server/ready`, launch the client with `-Dalmanac.join=127.0.0.1:<port>`. The client joins, waits for NEI readiness (§12.2), and runs the client collectors in this order: NEI items, names, pages and recipes, structures, blocks, tooltips, icons. Then it writes `client/run.json` and `client/done` and shuts down, with a watchdog.
+3. With `--verify-locale <lang>` only (§12.5), one more client launch with `-Dalmanac.only=names,tooltips` and that `lang` runs against the same server. Its raw output is keyed by `localeKey` (§10), so the en_US game raw is untouched.
+4. Send `stop` to the server's stdin and wait for it to exit.
+
+## 4. Source of truth per domain
+
+Each category of data comes from exactly one source. The builder enforces this table, and it lives as data in `packages/build/src/sources.ts`. The other side's overlapping rows feed the cross-check gate G5 and never enter the dataset.
+
+| Domain | Source (side) | Heritage | Why this source | Other side's role |
+|---|---|---|---|---|
+| Loaded mods and versions | Both | new | The server list is what the server runs; the client list adds client-only mods | `mods.on_server` / `on_client` |
+| Ore dictionary | Registry `OreDictionary` (server) | oracle | Complete: includes names with no NEI-visible item, and has no 12-member cap | NEI slot alternatives resolve against it |
+| Fluids and their properties | Registry `FluidRegistry` (server) | new | Fluid names are stable strings; properties exist only here | NEI fluid display items are resolved to these names |
+| Item catalog | NEI item list (client) | alu | It is what a player can see and search, including NEI subtypes | Items referenced only by registry recipes get rows with `in_nei = 0` |
+| Display names, en_US | Client, with each name's unlocalized key | alu | Localization exists only in the client; some names are fixed at startup | — |
+| Display names, other languages | Static: GTNH-Translations, mod lang files, `GregTech_<lang>.lang` (§12.5) | new | No game launch per language | Optional `--verify-locale` client run, reported as disagreement counts |
+| GT recipe maps, recipes, catalysts | Registry `RecipeMap` (server) | oracle | Full fields (long EU/t, special value, input/output chance, non-consumed, alternatives, fluid alternatives, fusion EU, catalysts with multiblock flag); the server is where recipes run | NEI GT pages: per-map counts and keys compared in G5 |
+| Vanilla/Forge crafting | Registry `CraftingManager` (server) | oracle, with the SRG fix | Exact shape and unbounded ore inputs | NEI crafting pages compared in G5 |
+| Furnace | Registry `FurnaceRecipes` (server) | oracle | Exact | NEI smelting page compared in G5 |
+| Thaumcraft arcane/crucible/infusion/essentia smelting | Registry `ThaumcraftApi` (server) | oracle | Aspects and research keys | NEI Thaumcraft pages compared in G5 |
+| Forestry bees, IC2 crops, CropsNH crops, EEC mob drops | Registries (server) | oracle | Mechanics data (raw chances, cycle ticks, drop modifiers) | NEI bee/crop pages compared by count |
+| Ore veins, small ores, underground fluids | `gtneioreplugin.util` helpers (server) | oracle | Only source | — |
+| Every other NEI page | NEI (client) | alu | Only source; covers every mod uniformly | — |
+| Catalysts of NEI pages | NEI catalysts (client) | alu | What NEI shows under the tab | — |
+| Multiblock structures | StructureLib via BlockRenderer6343 dummy world (client) | alu | Only source | — |
+| Chisel groups | `CarvingUtils` (server) | alu | A pure registry read; the server avoids GL timing | — |
+| Tooltips (plain/Shift/Ctrl) | Hover capture (client) | alu | Needs a player and a GUI | — |
+| Item and fluid icons | FBO render (client) | alu + oracle | Only source | — |
+| Block colours | Client | alu | Render data | — |
+| Block textures | Static read of jars | alu | Deterministic; no game needed | — |
+| Quest book | Static read of `config/betterquesting` and txloader lang | alu | Only source | — |
+| In-game guide | Static read of `config/guidenh/*.zip` | alu | Only source | — |
+| Overclock variants | GT `OverclockCalculator` by reflection (server) | oracle | The game's own math | — |
+
+Two oracle features are left out. Tooltip-derived machine configs (`machine-configs.mjs`) hard-code 2.9 metas and tooltip phrasings, so consumers derive them from `tooltips`. The hand-kept replays (EEC drop formulas, sparge byproducts, the bee production catalog) are tied to one GT version. Open question Q9 covers whether any of these return as derived tables.
+
+## 5. Data model
+
+### 5.1 Conventions
+
+- Each release build has `data.sqlite` (text and numbers) and `images.sqlite` (PNG blobs), plus `changes.sqlite` against its predecessor (§5.4a). All three set `PRAGMA application_id = 1196707400` (ASCII `GTNH`) and `PRAGMA user_version = <schema>`. Schema starts at `1`.
+- Every table is `STRICT`. Tables keyed by text are `WITHOUT ROWID`. Single-quoted string literals only: `node:sqlite` rejects double-quoted strings, because DQS is off in Node 24.22.2 and 26.13.0 (checked 2026-12-20). All the DDL in §5.2, §5.4, §5.4a and §5.5 executes, and its views answer queries, on both versions (checked 2026-12-20).
+- Every referenceable thing is a row in `subjects` (kind and text key). The integer `subjects.id` is a local join key, assigned in sorted-key order so the file is deterministic. Consumers persist `kind` + `key`.
+- Units: `eut` in EU/t (negative values clamped to 0, with a note), `ticks` in game ticks, fluid `amount` in L (= mB), `chance` as an integer in 1/10000 (`NULL` = always; 10000 is stored as `NULL`; 0 is kept as recorded, because GT registers some 0-chance display outputs, and its meaning per family is noted in `collectors.notes`). Item `amount` is a stack count. A non-consumed input, such as a programmed circuit, mold or extruder shape, is stored as `consumed = 0` with `amount` set to the count that must be present. GT's zero-size stack is stored as `amount = 1`.
+- JSON columns (`extra`, `nbt`, `lines`, `notes`) hold canonical JSON: sorted keys, no whitespace. They are checked with `json_valid`.
+- The build writes with `PRAGMA foreign_keys = ON` and `journal_mode = OFF`, inserts in key order, builds FTS last, and finishes with `VACUUM INTO` the output path.
+
+### 5.2 `data.sqlite`: core tables (milestone 2)
+
+```sql
+PRAGMA application_id = 1196707400;
+PRAGMA user_version = 1;
+
+CREATE TABLE dataset (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID;
+-- keys: release, channel, minecraft, pack_server_sha256, pack_client_sha256,
+--       game_key, static_key, build_key, commit, languages, translations_commit, content_hash, notices
+-- inputs and content only: build time and host live in the pointer (§9.2)
+
+CREATE TABLE mods (
+  mod_id TEXT PRIMARY KEY, name TEXT NOT NULL, version TEXT NOT NULL,
+  on_server INTEGER NOT NULL, on_client INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE collectors (
+  side TEXT NOT NULL CHECK (side IN ('server', 'client', 'static')),
+  collector TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('complete', 'partial', 'failed', 'absent')),
+  rows INTEGER NOT NULL, ms INTEGER NOT NULL,
+  notes TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(notes)),
+  PRIMARY KEY (side, collector)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE subjects (
+  id INTEGER PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('item', 'stack', 'fluid', 'ore', 'choice', 'category')),
+  key TEXT NOT NULL,
+  UNIQUE (kind, key)
+) STRICT;
+
+CREATE TABLE items (
+  subject INTEGER PRIMARY KEY REFERENCES subjects (id),
+  registry TEXT NOT NULL, meta INTEGER NOT NULL, mod_id TEXT,
+  in_nei INTEGER NOT NULL, nei_index INTEGER,          -- nei_index: list position, presentation only
+  max_stack INTEGER, block INTEGER NOT NULL,
+  unlocalized TEXT                                     -- getUnlocalizedName(stack), the key for static name resolution
+) STRICT;
+
+CREATE TABLE stacks (                                  -- NBT-carrying variants of an item
+  subject INTEGER PRIMARY KEY REFERENCES subjects (id),
+  item INTEGER NOT NULL REFERENCES subjects (id),
+  nbt TEXT NOT NULL CHECK (json_valid(nbt))            -- canonical typed NBT JSON (§6.1)
+) STRICT;
+
+CREATE TABLE fluids (
+  subject INTEGER PRIMARY KEY REFERENCES subjects (id),
+  mod_id TEXT, temperature INTEGER, density INTEGER, viscosity INTEGER,
+  luminosity INTEGER, gaseous INTEGER NOT NULL, color INTEGER,
+  unlocalized TEXT
+) STRICT;
+
+CREATE TABLE ore_members (                             -- as registered; meta 32767 = any meta
+  ore INTEGER NOT NULL REFERENCES subjects (id),
+  registry TEXT NOT NULL, meta INTEGER NOT NULL,
+  PRIMARY KEY (ore, registry, meta)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE choice_members (                          -- explicit alternative lists, uncapped
+  choice INTEGER NOT NULL REFERENCES subjects (id),
+  ordinal INTEGER NOT NULL,
+  member INTEGER NOT NULL REFERENCES subjects (id),
+  PRIMARY KEY (choice, ordinal)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE names (
+  subject INTEGER NOT NULL REFERENCES subjects (id),
+  lang TEXT NOT NULL, name TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('game', 'translations', 'mod-lang', 'gregtech-lang')),
+  PRIMARY KEY (subject, lang)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE categories (                              -- a GT map, a registry family, or an NEI page
+  subject INTEGER PRIMARY KEY REFERENCES subjects (id),
+  native TEXT NOT NULL,                                -- the id as this release spells it
+  source TEXT NOT NULL CHECK (source IN ('registry', 'nei')),
+  family TEXT NOT NULL,                                -- gregtech, crafting, smelting, thaumcraft, bees, crops, mobs, nei
+  mod_id TEXT, handler_class TEXT,
+  grid INTEGER NOT NULL DEFAULT 0,
+  read_mode TEXT NOT NULL CHECK (read_mode IN ('registry', 'all', 'per-item')),
+  truncated INTEGER NOT NULL DEFAULT 0,                -- 1: per-item reading hit its time limit
+  recipes INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE category_machines (
+  category INTEGER NOT NULL REFERENCES categories (subject),
+  machine INTEGER NOT NULL REFERENCES subjects (id),
+  ordinal INTEGER NOT NULL, multiblock INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (category, machine)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE recipes (
+  id INTEGER PRIMARY KEY,
+  key TEXT NOT NULL UNIQUE,                            -- §6.4
+  category INTEGER NOT NULL REFERENCES categories (subject),
+  natural TEXT,                                        -- natural key for bees/crops/mobs (§6.5)
+  eut INTEGER, ticks INTEGER, special INTEGER,
+  width INTEGER, height INTEGER,                       -- shaped grids only
+  copies INTEGER NOT NULL DEFAULT 1,                   -- exact duplicates registered by the game
+  display_only INTEGER NOT NULL DEFAULT 0,             -- GT mFakeRecipe: shown by NEI, matched by the machine's own logic
+  hidden INTEGER NOT NULL DEFAULT 0,                   -- GT mHidden
+  extra TEXT CHECK (extra IS NULL OR json_valid(extra))  -- family fields: fusion startup EU, aspects, research key
+) STRICT;
+
+CREATE TABLE slots (
+  recipe INTEGER NOT NULL REFERENCES recipes (id),
+  side TEXT NOT NULL CHECK (side IN ('in', 'out', 'other')),
+  slot INTEGER NOT NULL,                               -- §6.4 slot order rule
+  subject INTEGER NOT NULL REFERENCES subjects (id),   -- item, stack, fluid, ore or choice
+  amount INTEGER NOT NULL,
+  consumed INTEGER NOT NULL DEFAULT 1 CHECK (consumed IN (0, 1)),
+  chance INTEGER CHECK (chance BETWEEN 0 AND 9999),    -- in: chance to be consumed; out/other: chance to appear
+  nbt TEXT CHECK (nbt IS NULL OR json_valid(nbt)),     -- NBT that is data, not identity (§6.1); not part of the recipe key
+  PRIMARY KEY (recipe, side, slot)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX slots_by_subject ON slots (subject, side);
+
+CREATE VIRTUAL TABLE search USING fts5 (name, kind UNINDEXED, key UNINDEXED, lang UNINDEXED, tokenize = 'trigram');
+```
+
+GT recipes with `!mEnabled || mDuration < 0` are skipped, as the oracle does. The skipped count goes into the collector's `notes`.
+
+### 5.3 Domain tables added by later milestones
+
+These are defined in the milestone that fills them. Columns follow §5.1, and the subject of each row is a `subjects` row.
+
+- M5: `tooltips (subject, lang, mode CHECK IN ('plain','shift','ctrl'), lines JSON, PK (subject, lang, mode))`, `structures (controller subject, tier, …)` ported from alu's `structures.jsonl`, `carving_groups (grp, ore)` and `carving_members (grp, subject)`, `blocks (subject, color, light, falls, texture, texture_top)`.
+- M6: `quest_lines`, `quests`, `quest_prerequisites`, `quest_tasks`, `quest_rewards`, `quest_text (quest, lang, title, description)`, `guide_pages (book, path, lang, markdown)`, following `docs/PACKDATA.en.md` in alu.
+- M8: `recipe_overclocks (recipe, tier, ticks, eut, profile, config_key)`, `ore_veins`, `vein_members`, `vein_dimensions`, `small_ores`, `underground_fluids`. Bees, crops and mob drops are recipe families with natural keys (§6.5).
+- M9: `search_cjk USING fts5 (grams, kind UNINDEXED, key UNINDEXED, lang UNINDEXED, tokenize = 'unicode61')`. `grams` holds each CJK run of a name split into overlapping bigrams plus single characters, space-separated; the consumer splits its query the same way. This closes the trigram gap for 1–2 character CJK queries: 钢, 钢板, 熔融钢 and 马达 all matched as expected on Node 24.22.2 (checked 2026-12-20). `quest_text` and `guide_pages` rows for other languages, with `source`.
+
+### 5.4 `images.sqlite`
+
+Keyed by text so it stands alone; consumers can fetch it separately.
+
+```sql
+CREATE TABLE dataset (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID;   -- same release/build_key as data.sqlite
+CREATE TABLE images (sha256 TEXT PRIMARY KEY, png BLOB NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL) STRICT, WITHOUT ROWID;
+CREATE TABLE icons (kind TEXT NOT NULL CHECK (kind IN ('item', 'stack', 'fluid')), key TEXT NOT NULL,
+  image TEXT NOT NULL REFERENCES images (sha256), PRIMARY KEY (kind, key)) STRICT, WITHOUT ROWID;
+CREATE TABLE icon_gaps (kind TEXT NOT NULL, key TEXT NOT NULL,
+  reason TEXT NOT NULL CHECK (reason IN ('blank', 'magenta', 'checkerboard', 'error')), PRIMARY KEY (kind, key)) STRICT, WITHOUT ROWID;
+CREATE TABLE block_textures (texture TEXT PRIMARY KEY, image TEXT NOT NULL REFERENCES images (sha256),
+  frames INTEGER NOT NULL DEFAULT 1) STRICT, WITHOUT ROWID;
+```
+
+Identical renders share one `images` row. Icons are 32 px cells by default (2× the 16 px textures, as alu does). `almanac.icons.size` sets the size per run.
+
+### 5.4a `changes.sqlite`: one release against its predecessor (§6.7)
+
+This file is separate so that `data.sqlite` stays a pure function of its own `buildKey`. Releases build in parallel, and a predecessor may be rebuilt in the same workflow run. The index job writes `changes.sqlite` for each (release build, predecessor build) pair that has none yet.
+
+```sql
+CREATE TABLE dataset (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID;
+-- release, build_key, previous_release, previous_build_key
+CREATE TABLE recipe_changes (
+  change TEXT NOT NULL CHECK (change IN ('added', 'removed', 'changed')),
+  category TEXT NOT NULL, key TEXT, previous_key TEXT,
+  CHECK ((change = 'added' AND key IS NOT NULL AND previous_key IS NULL)
+      OR (change = 'removed' AND key IS NULL AND previous_key IS NOT NULL)
+      OR (change = 'changed' AND key IS NOT NULL AND previous_key IS NOT NULL))
+) STRICT;
+CREATE TABLE item_changes (
+  change TEXT NOT NULL CHECK (change IN ('added', 'removed')),
+  item TEXT PRIMARY KEY
+) STRICT, WITHOUT ROWID;
+```
+
+Each build also writes `keys.jsonl.zst`: recipe key, category, family key (§6.7), plus item keys. The index job computes changes from these files without downloading whole databases.
+
+### 5.5 Views for consumers
+
+```sql
+CREATE VIEW item_view AS
+  SELECT s.key AS item, i.registry, i.meta, i.mod_id, i.in_nei, n.name AS name_en
+  FROM items i JOIN subjects s ON s.id = i.subject
+  LEFT JOIN names n ON n.subject = i.subject AND n.lang = 'en_US';
+
+CREATE VIEW slot_view AS
+  SELECT r.key AS recipe, c.key AS category, sl.side, sl.slot, su.kind, su.key,
+         sl.amount, sl.consumed, sl.chance
+  FROM slots sl JOIN recipes r ON r.id = sl.recipe
+  JOIN subjects c ON c.id = r.category JOIN subjects su ON su.id = sl.subject;
+```
+
+### 5.6 Schema evolution
+
+- Additive changes (new table, new nullable column, new view, new `family` value) keep `user_version`.
+- Breaking changes bump `user_version` and add an entry here describing the change and what consumers do. This covers renaming or removing a column, changing a column's meaning or unit, and any change to an identity rule in §6, since every key would change. Retired releases keep the schema they were built with, and `index.json` records `schema` per release.
+- Migration log: none yet.
+
+### 5.7 Content hash
+
+`content_hash` is the sha256 of `almanac dump --canonical` for the database. That dump writes every content table in a fixed order, one canonical JSON array per row, ordered by text key. Integer ids are replaced by `kind:key`. It leaves out `dataset`, `search`, and the timing column `collectors.ms`. The images database has its own hash over `icons`, `icon_gaps`, `block_textures` and image sha256s. A build whose hash equals the published one is a no-op publish: the pointer gets the new `buildKey`, and the same files are referenced.
+
+## 6. Identity rules
+
+All key derivation lives in `packages/schema/src/identity/`, with golden tests. The exporter emits names and facts and never computes keys.
+
+### 6.1 Items, stacks, NBT
+
+- **Item key:** `<registry>@<meta>`. `registry` is exactly `Item.itemRegistry.getNameForObject(item)`, case kept, for example `gregtech:gt.metaitem.01@11305`. `meta` is the damage value. Meta 32767 means "any meta" and appears only in `ore_members` and in choice members built from wildcard inputs, never as an `items` row.
+- **Stack key:** `<item key>#<h16>`, where `h16` is the first 16 hex characters of the sha256 of the stack's canonical NBT JSON. A stack subject references its `item`.
+- **When NBT is identity.** A stack with NBT becomes a `stack` subject when NEI's item list shows it as its own entry (NEI already treats it as a distinct thing), or when its registry name is on the allowlist `packages/schema/data/nbt-identity.json` (seeded in M5 from the collision report, for example Forestry bees and TiC parts, unverified). Every other NBT stays data: it goes in `slots.nbt` and out of the recipe key, so display-only tags cannot split identity. The build reports items whose slots carry several distinct NBT values, as candidates for the allowlist.
+- **Canonical NBT JSON:** the exporter writes NBT as typed JSON. The root compound is a plain object mapping tag names to typed values. A typed value is a one-key object naming its type: `{"b":1}`, `{"s":1}`, `{"i":1}`, `{"l":"123"}` (decimal string), `{"f":"3fc00000"}` and `{"d":"…"}` (IEEE-754 bits in hex), `{"str":"…"}`, `{"ba":"<base64>"}`, `{"ia":[…]}`, `{"list":[…]}`, `{"c":{…}}`. The canonicalizer sorts compound keys by JavaScript string order and serializes without whitespace. The canonicalizer is the same for identity NBT and data NBT.
+
+### 6.2 Fluids, ore names, choices
+
+- **Fluid key:** the Forge fluid name (`Fluid.getName()`). The exporter resolves NEI fluid display items (`NotEnoughItems:neiFluidDisplay`, GT fluid display items) to fluid names through `FluidRegistry` inside the JVM. Containers (buckets, cells) stay items.
+- **Ore key:** the ore dictionary name, exactly as registered.
+- **Choice key:** `h16` of the sha256 of the member refs (`<kind>:<key>`), sorted and joined with `\n`. A choice is an alternative list that is not an ore name: NEI permutations, GT `mOreDictAlt`, `mAltFluidInputs`. An input whose alternatives equal an ore name's members exactly, or that came from an ore-dictionary list (§12.3), becomes an `ore` slot.
+
+### 6.3 Categories
+
+| Family | Key |
+|---|---|
+| GT recipe map | `gt:<canonical map id>`, where the canonical id is the newest spelling of `RecipeMap.unlocalizedName` after the aliases |
+| Vanilla/Forge crafting, furnace | `minecraft:crafting`, `minecraft:smelting` |
+| Thaumcraft | `thaumcraft:<type>` (`arcane`, `crucible`, `infusion`, `essentia-smelting`) |
+| Natural-key families | `forestry:bees`, `ic2:crops`, `cropsnh:crops`, `kubatech:mobs` |
+| NEI page | `nei:<handler id>`. The handler id is NEI's own when the NEI build exposes one (unverified per NEI version), otherwise `<handler class>/<overlay identifier>`. When two pages are still equal, append the slug of the English page name |
+
+- Aliases live in `packages/build/data/category-aliases.json` as `{from, to, before}` entries scoped by release (for example, GT++ maps `gtpp.recipe.*` → `gt.recipe.*` before `2.9.0-rc-1`, inferred from factory-flow's `carry-recipe-ids.mjs`, to be verified per release in M7). `categories.native` keeps the release's own spelling, and the body's `recipeKey` matches against `native`.
+- Two categories with the same key in one release fail gate G2.
+
+### 6.4 Recipes
+
+- **Content key:** `h16(sha256(canonicalJSON(["recipe", category, width, height, eut, ticks, special, extra, slots])))`, where `slots` is `[[side, slot, kind, key, amount, consumed, chance], …]` in stored order and absent values are `null`. `extra` is part of identity. Descriptive data goes in separate tables instead of `extra`.
+- **Slot order:** registry families keep the game's array order, because order can carry meaning (GT assembly line inputs). NEI grid pages use the grid index 0–8. NEI non-grid pages are sorted by `(side, kind, key, amount, consumed, chance)` and renumbered, because NEI's permutation order is not a property of the recipe.
+- **Duplicates:** rows with equal content in one category merge into one row with `copies = n`. Rows that differ in anything stay separate, including recipes that differ only in ticks or EU/t.
+- **Collisions:** equal keys with different canonical content fail G2. With 64-bit keys and 10⁶ recipes, the chance of a collision is about 3·10⁻⁸.
+- `display_only` and `hidden` are attributes, not identity.
+- **Comparison key** (for gate G5 only, never stored as identity): `h16(sha256(canonicalJSON(["cmp", gtMap, ins, outs, eut, ticks])))`. `gtMap` is the canonical GT map (§6.3); for an NEI GT page it comes from the recipe map its handler wraps. `ins` and `outs` are `[kind, key, amount]` sorted, where an ore or choice slot compares by its sorted member set. Chance, consumed flags, alternatives beyond membership and `extra` are left out, because NEI GT pages lack them.
+
+### 6.5 Natural keys
+
+Bees (`species uid`), IC2 crops (`owner:name`), CropsNH crops (`id`) and EEC mob drops (entity key) are identified by their game name: `h16(sha256(canonicalJSON(["natural", category, naturalKey])))`, with `recipes.natural` holding the name. Their numbers can change between releases while the key stays, and `recipe_changes` records `changed`. Ore veins, small ores and underground fluids are keyed by vein name or by `dimension:fluid` in their own tables.
+
+### 6.6 Quests and guide
+
+Quests keep BetterQuesting's ids as alu reads them. Guide pages are keyed by `(book, path)`. Text rows add `lang`.
+
+### 6.7 Across releases
+
+- Keys are pure functions of content, so a recipe unchanged between releases has the same key in both. Consumers can carry plan bindings across releases by key.
+- `changes.sqlite` (§5.4a) compares release R with `previous_release` (§15.3). An unchanged recipe does not appear. A `changed` pair matches a removed and an added recipe with the same **family key**, which is the category plus the sorted output refs plus the sorted input refs, amounts excluded, when that family key is unique on both sides. For natural-key families, a pair is `changed` when the content under one key differs. Everything else is `added` or `removed`.
+
+## 7. Raw format
+
+The exporter and the static readers write raw input. It is the cache that lets the normalizer rerun without the game.
+
+```
+<raw>/server/            <raw>/client/                <raw>/static/
+  run.json                 run.json                     run.json
+  ready                    <collector>.jsonl.gz …       quests.jsonl.gz, questlines.json,
+  <collector>.jsonl.gz …   icons.zip (STORED,           guide.jsonl.gz, lang.jsonl.gz,
+  done                       <sha256>.png entries)      textures.zip, textures.jsonl.gz
+                           names.<lang>.jsonl.gz …
+                           done
+```
+
+- **JSONL:** one record per line, gzip-compressed with `java.util.zip` (JDK only). Each file is written as `*.part` and renamed when closed. `done` is written last, and a side counts only when `done` exists.
+- **`run.json`:** `{side, format, exporter: {tree, jarSha256}, java, lang, release, startedAt, finishedAt, status: "ok" | "failed", mods: [{id, name, version}], collectors: [{id, status, rows, ms, notes: []}]}`. The harness passes `exporter.tree` and `release` to the JVM as `-Dalmanac.*` properties. `exporter.tree` is `tree(exporter/src/main)`. The builder refuses raw input whose `exporter.tree` differs from the tree in its `gameKey` (§10).
+- **Stack form:** `{"r": "<registry>", "m": <meta>, "n": <count>, "nbt": {…}?}`. **Fluid form:** `{"f": "<fluid name>", "l": <litres>}`. **Alternatives:** `{"any": [stack | fluid, …], "ore": "<name>"?, "n": <count>}`. Chances are integers in 1/10000.
+- Each collector's record schema is a zod schema in `packages/schema/src/raw/<collector>.ts`. That file is the contract, and changing it is a schema change (§5.6 rules apply to raw formats through `run.json.format`).
+
+## 8. Storage decision record
+
+**Context.** The brain reads alu's packdata today. It parses a ~100 MB `recipes.jsonl` at startup (0.9 s) and keeps a ~30 MB index plus a 200 MB RSS spike, and its recipe refs are line numbers (alu `docs/PACKDATA.en.md`, Recipes). factory-flow ships one big JSON plus gzip shards for its website. The owner suggested SQLite. A release has ~300k recipes, ~64k items, 55k tooltips, 3.8k quests and ~64k icons (2.9.0 counts from alu). There are 20 releases now, with more each year.
+
+**Criteria**
+
+| # | Criterion |
+|---|---|
+| C1 | The consumer queries in place, with no full parse and no consumer-built index |
+| C2 | The consumer needs no new runtime dependency: the Node 24 brain without npm packages, the Python stdlib |
+| C3 | Typed and self-describing: constraints, schema version and file identity travel with the data |
+| C4 | One file per release and purpose: atomic publish, one checksum, one GET to pull |
+| C5 | Small on the wire |
+| C6 | Cross-release comparison is cheap |
+| C7 | A human can read and diff it |
+| C8 | Licensing classes can be separated (text versus images) |
+| C9 | Reach: browsers (WASM), Cloudflare tools, CLIs |
+| C10 | Simple to write from Node in CI |
+
+**Alternatives**
+
+| Option | C1 | C2 | C3 | C4 | C5 | C6 | C7 | C8 | C9 | C10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| JSONL + gzip per table (alu today) | ✗ full scan | ✓ | ✗ schema only in docs | ✗ many files | ✓ | ~ huge text diffs | ✓ best | ✓ | ✓ | ✓ |
+| One JSON + gzip shards (factory-flow) | ~ shards only | ✓ | ✗ | ✗ | ✓ | ✗ | ~ | ✓ | ✓ web | ~ layout-coupled writers |
+| **SQLite per release** | ✓ indexes, FTS5, JSON | ✓ `node:sqlite`, Python `sqlite3` | ✓ STRICT, CHECK, FK, `application_id`, `user_version` | ✓ | ✓ with zstd | ✓ `ATTACH` | ~ via `almanac dump` | ✓ separate files | ✓ sql.js / wa-sqlite, D1 import (unverified limits) | ✓ `node:sqlite` |
+| DuckDB file | ✓ | ✗ native npm package | ✓ | ✓ | ✓✓ | ✓✓ | ~ | ✓ | ~ duckdb-wasm | ✓ |
+| Parquet per table | ~ point lookups need a reader | ✗ | ✓ typed | ✗ | ✓✓ | ✓ | ✗ | ✓ | ✓ analytics | ~ |
+| Postgres (workspace service default) | ✓ | ✗ server + driver | ✓ | ✗ a service, not an artifact | — | ✓ | ✗ | ~ | ~ | ✓ |
+| protobuf / msgpack / FlatBuffers | ~ | ✗ codegen or deps | ~ | ✓ | ✓✓ | ✗ | ✗ | ✓ | ~ | ~ |
+| JSONL in a git data repo | ✗ | ✓ | ✗ | ✗ | ✗ | ✓✓ git history | ✓✓ | ✗ public-repo licensing | ✓ | ✓ |
+
+**Decision.**
+
+1. Publish SQLite per release: `data.sqlite` and `images.sqlite`, plus a small `changes.sqlite` against the predecessor (§5). All use STRICT tables and are stored zstd-compressed as `*.sqlite.zst`. zstd is in `node:zlib` (`zstdCompressSync`/`zstdDecompressSync`) on Node 24.22.2 and 26.13.0 (checked 2026-12-20), so pulling needs no dependency.
+2. Keep raw exporter output as gzip JSONL. Java writes it with the JDK alone, streaming and crash-tolerant, and it is the rebuild cache (§10).
+3. Offer canonical JSONL on demand (`almanac dump`) for reading and diffing. It is a view and is never published.
+
+Two further criteria also favour SQLite: lazy HTTP access (a range-request VFS can read an uncompressed `data.sqlite` without downloading it) and format stability (the file format has been stable since 2004).
+
+**Why SQLite wins.** It is the only option that meets C1–C4 together for the first consumer. `node:sqlite` ships in Node 24 with SQLite 3.53.4, FTS5 (trigram), JSON1, RTREE and the session extension, and it raises no ExperimentalWarning (checked 2026-12-20). DuckDB and Parquet are stronger for analytics across releases but cost the brain a native dependency. Either can be derived from the SQLite files later if analytics become a need.
+
+**Why one file set per release rather than one shared database.** Matrix jobs build releases in parallel, a rebuild of one release must not rewrite another's file, and each consumer needs one release. Cross-release history comes from `changes.sqlite` and `ATTACH`. A `history.sqlite` (key → first/last release) is cheap to derive because keys are content-derived (Q12).
+
+**Search and CJK.** `search` is an FTS5 trigram index over every `names` row. Trigram does not match 2-character CJK queries such as 钢板, while `LIKE '%钢板%'` on `names` does (checked 2026-12-20). Consumers use `LIKE` for queries shorter than 3 characters. A dedicated CJK bigram table is Q11.
+
+**Consequences.** The schema is the consumer contract (§16). Output must stay readable by SQLite 3.53.4, and CI enforces this by opening fixture-built databases under Node 24. Size estimates (unverified, measured in M2 and M5): `data.sqlite` 150–250 MB, about 30–60 MB as zstd; `images.sqlite` 60–120 MB.
+
+**Revisit when** a consumer needs cross-release analytics (add a derived Parquet/DuckDB export), a browser consumer needs range reads (tune `page_size` and serve through an HTTP VFS), or a release outgrows 1 GB.
+
+## 9. Where outputs live
+
+### 9.1 Licensing facts (as each project states them, checked 2026-12-20; no legal conclusions)
+
+- The pack (config, scripts, quests) is CC BY-NC-SA 4.0. Its §4 grants database extraction for non-commercial use only, with attribution and ShareAlike.
+- GT5-Unofficial and DreamAssemblerXXL are LGPL-3.0. NewHorizonsCoreMod and GTNH-Translations are GPL-3.0. Third-party `external_mods` (Thaumcraft, IC2, Witchery, …) carry their own terms, often all-rights-reserved (unverified per mod).
+- Mojang's EULA and Usage Guidelines name textures, images, models and screenshots as Mojang assets, forbid redistributing game files, and require "NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT" on public use.
+- Downloading public-repo workflow artifacts needs read access, and a public repo grants that to every signed-in user (inferred). So artifacts in this repository count as public.
+
+### 9.2 Layout
+
+The R2 bucket `gtnh-almanac` is private. The local `file:` store mirrors the layout.
+
+```
+packs/<release>/<sha256>.zip                     private mirror of upstream zips, read only by CI
+raw/<release>/game/<gameKey>/{server,client}/…   §7
+raw/<release>/static/<staticKey>/…
+db/<release>/<buildKey>/data.sqlite.zst
+db/<release>/<buildKey>/images.sqlite.zst
+db/<release>/<buildKey>/keys.jsonl.zst           recipe, family and item keys for change computation
+db/<release>/<buildKey>/report.json              counts and gate results
+changes/<release>/<buildKey>--<previousBuildKey>.sqlite.zst   §5.4a
+rejected/<release>/<buildKey>/report.json        failed gates; the DBs are kept 30 days
+logs/<release>/<gameKey>/<attempt>/{server,client}.log.zst
+pointers/<release>.json                          current build: keys, schema, content hashes, file sha256/size, commit, builtAt, runner;
+                                                 previous: the build keys it replaced (newest first), for `almanac promote`
+index.json                                       every pointer, ordered by version (§15.3), plus status and schema
+```
+
+**Retention** (`almanac prune`, run by the index job): per release, keep the raw input behind the current pointer plus the two newest other `gameKey`s and `staticKey`s, and the current build plus the two before it. Packs stay as long as the release stays in the catalog. Estimated cost (unverified): about 27 GB of packs for 20 stables plus about 15 GB of raw input and builds, roughly $0.65/month at R2 storage rates, with free egress (unverified).
+
+### 9.3 What lives where
+
+- **Repository (public):** code, `catalog/`, synthetic fixtures, docs. Pack zips, Mojang files, raw exports, databases, icons and game logs go to the store.
+- **Workflow artifacts:** the exporter jar only (this project's MIT code), passed from the build job to the matrix jobs.
+- **Actions cache:** Gradle caches, plus the Mojang 1.7.10 libraries and assets. These are public Mojang downloads, cached on `main`; pull-request runs can restore them, which is fine for public files. Nothing else derived from the game goes in the cache.
+- **Actions logs (public):** progress, statuses, counts, the matching fail-fast line and the crash-report header. Full game logs go to `logs/`.
+- **Job summaries and failure issues:** counts and gate results only.
+
+### 9.4 Publication
+
+**Default: private.** Consumers pull with a read-only R2 token (`almanac pull`). `dataset.notices` carries the attributions: GTNH pack CC BY-NC-SA 4.0, mod licences, GTNH-Translations GPL-3.0 when translations are present, and the Mojang disclaimer.
+
+**Owner's option: a public text-only channel.** This would be a second bucket, `gtnh-almanac-public`, with a custom domain. `almanac publish --public` would copy `data.sqlite.zst` and the pointer there, never `images.sqlite`, raw input or packs, with a non-commercial attribution notice and the Mojang disclaimer. It stays off until the owner turns it on (Q8).
+
+## 10. Run keys and reruns
+
+`tree(p)` is `git rev-parse HEAD:<p>`. It works in a shallow checkout and changes only when a file under `p` changes.
+
+```
+packKey   = sha256("pack\n"   + server.sha256 + "\n" + client.sha256)
+gameKey   = sha256("game\n"   + packKey + "\n" + tree(exporter/src/main) + "\n" + exporterBuild
+                              + "\n" + tree(packages/harness/src/shape) + "\n" + overridesFor(release)
+                              + "\n" + jdkMajor)
+localeKey = sha256("locale\n" + gameKey + "\n" + lang)            # only for --verify-locale runs
+staticKey = sha256("static\n" + client.sha256 + "\n" + tree(packages/static) + "\n" + translationsCommit)
+buildKey  = sha256("build\n"  + gameKey + "\n" + staticKey + "\n" + tree(packages/schema)
+                              + "\n" + tree(packages/build) + "\n" + blob(pnpm-lock.yaml))
+```
+
+- `exporterBuild` is the blob hash of `exporter/build.gradle.kts`, `dependencies.gradle` and `gradle.properties`. Exporter tests are outside the key.
+- `packages/harness/src/shape/` holds what decides what the game sees: `server.properties`, `options.txt`, JVM flags, the mod set and collector limits. Launching, supervision and logging live outside it, so a logging change does not relaunch any game.
+- `overridesFor(release)` is the canonical JSON of the `catalog/overrides.json` entries that apply to that release, such as disabled mods.
+- `packages/cli`, `packages/store` and `packages/gates` move or judge bytes without changing them, so they are outside every key. A gate change applies to the next build, and `almanac gate --all` re-evaluates published builds on demand.
+- `buildKey` covers no other release, so matrix jobs build in any order. The index job derives the cross-release changes afterwards from the `keys.jsonl.zst` files (§5.4a).
+- **Plan outcome per release**, compared with `pointers/<release>.json` and the raw objects that exist:
+
+| Outcome | When | Game launches |
+|---|---|---|
+| `none` | The pointer has this `buildKey`, or `rejected/` has it and `catalog/acknowledged.json` is unchanged since (re-reported in the summary) | 0 |
+| `gate` | `rejected/` has this `buildKey`, and the release's acknowledgements hash differs from the one recorded in the rejected report: re-run the gates on the stored DBs and publish if they pass | 0 |
+| `build` | Raw input exists for `gameKey` and `staticKey` | 0 |
+| `static+build` | Game raw exists, static raw missing | 0 |
+| `game+build` | Static raw exists, game raw missing | 1 server + 1 client (+1 client per extra language) |
+| `full` | Neither exists | Same as `game+build` |
+
+So a change to the normalizer, the schema or the lockfile rebuilds every release without starting the game. An exporter or harness change relaunches each release once. A new release is the only plan entry after `discover`. `--force` and `--stage` override the plan for dispatch runs.
+
+## 11. Harness
+
+### 11.1 Fetch and unpack
+
+- Sources, in order: `packs/<release>/<sha256>.zip` from the store mirror, then the upstream URL from the catalog. Downloads resume with `Range`, since the host sends `accept-ranges: bytes` (checked 2026-12-20). They stream into sha256 and are compared against the catalog. A mismatch fails with "upstream file changed" and the recorded and new hashes. The owner accepts a re-uploaded file with `almanac mirror <release> --accept-new`.
+- The local cache is `$ALMANAC_CACHE/packs/<sha256>.zip`, by default `~/.cache/gtnh-almanac`.
+- Unpack with `yauzl` into `$ALMANAC_WORK/<release>/{server,client}` (by default `.almanac/work`). The client instance root is the directory holding `mmc-pack.json` and `patches/`. The `.minecraft` game dir is beside them (unverified for every release). The fallback is the oracle's instance-root scoring (`mods` +5, `config` +5, `scripts` +3, start script +8, forge jar +4).
+
+### 11.2 JDK per release
+
+Use the highest LTS in {17, 21, 25} that is ≤ `maxJavaVersion` from versions.json. Every 17+ range starts at 17.
+
+| `maxJavaVersion` | Releases (checked 2026-12-20) | JDK |
+|---|---|---|
+| 20 | 2.4.0, 2.4.1, 2.5.0-beta-1 | 17 |
+| 21, 24 | 2.5.0-rc-1 … 2.8.0-rc-1 | 21 |
+| 25, 26 | 2.8.0-rc-2 … 2.9.3 | 25, with `-XX:+UseCompactObjectHeaders` (wiki recommendation for 25–26) |
+
+Packs use only the Java 17+ zips. The exporter builds with JDK 25 to Java 8 bytecode through Jabel (GTNH convention: "jabel: … compiles to J8 bytecode", checked in HeadlessNH's `gradle.properties` 2026-12-20).
+
+### 11.3 Server
+
+1. Write `eula.txt` (`eula=true`). Write `server.properties` with `online-mode=false`, a free `server-port`, `level-type=FLAT` and `generate-structures=false` to shorten world generation (unverified that GTNH's world providers honour FLAT), `difficulty=0`, `spawn-monsters=false`, `view-distance=4` and `white-list=false`.
+2. Remove other copies of the exporter from `mods/` and copy in the jar.
+3. Take the jar and the `@java9args.txt` argument file from the pack's own `startserver-java9.sh`, so each release launches the way it ships. Launch `java -Xms2G -Xmx5G [jdk25 flags] @java9args.txt -Dalmanac.out=… -Dalmanac.release=… -Dalmanac.exporterTree=… -jar <jar> nogui` with stdin piped.
+4. Wait for `server/ready`, then `server/done` (server collectors), and keep it up until the client side finishes. Then write `stop` to stdin.
+
+### 11.4 Client
+
+0. **Reuse first.** M5 opens with a time-boxed spike (one session) on upstream's own CI stack in DreamAssemblerXXL `modpack-test.yml`: `prism-bootstrap 1.0.3 --headless` (sha256-pinned), HeadlessNH (which drives `SINGLEPLAYER`, `MULTIPLAYER` and `COMBINED` modes with marker files) and `rcon-cli`. If it launches 2.9.3 with our jar and `-Dalmanac.*` properties, adopt it and keep steps 1–3 as the fallback.
+1. The fallback launcher is ported from alu `tools/client` (Prism patch order) and oracle `prepare-forge-client-launch.mjs` (fallback hosts). It reads the component order from `mmc-pack.json`, then each `patches/<uid>.json` (`mainClass`, `libraries`, `+jvmArgs`, `+tweakers`, `minecraftArguments`). The main class and arguments come from the patches; nothing is hard-coded.
+2. The Mojang runtime comes from `piston-meta.mojang.com/mc/game/version_manifest_v2.json`, then the 1.7.10 version JSON: client jar sha1 `e80d9b3b…`, asset index `1863782e…` with 686 objects totalling 112,396,854 B, and libraries from `libraries.minecraft.net` (checked 2026-12-20). Pack libraries are tried at the patch URL, then `nexus.gtnewhorizons.com/repository/public/`, `maven.minecraftforge.net`, `libraries.minecraft.net` and `repo1.maven.org/maven2`. Everything is verified by sha1 where the JSON gives one, and cached under `$ALMANAC_CACHE/mojang` and in the Actions cache.
+3. Use an offline account: name `almanac`, UUID = hex md5 of `OfflinePlayer:almanac`, `--userType legacy`. Preset `options.txt`: `lang:en_US`, `renderDistance:2`, `soundCategory_master:0.0`, `pauseOnLostFocus:false`, `fullscreen:false`.
+4. Before launch, move the mods listed in `catalog/overrides.json` `disableMods` to `mods/.disabled-by-almanac/`. The side follows the DreamAssemblerXXL manifest's `side` field: a `CLIENT` mod leaves only the client, and any other mod leaves both server and client, so the FML handshake sees matching mod lists. The candidates carry no recipes and break headless starts: Opis and CraftPresence, which alu removed to start its client (alu `docs/PACKDATA.en.md`, How to export), and VisualProspecting (oracle, main-menu runs only).
+5. Launch under `xvfb-run -a -s "-screen 0 1280x720x24"` with `LIBGL_ALWAYS_SOFTWARE=1` (Mesa llvmpipe), `-Xms2G -Xmx7G`, and `-Dalmanac.join=127.0.0.1:<port>`. The exporter joins from the title screen itself, because the game's `--server` argument "trips over Forge in this version" (alu).
+
+### 11.5 Supervision
+
+| Phase | Limit (default, tunable in `packages/harness/src/limits.ts`) |
+|---|---|
+| Server `ready` | 15 min |
+| Server `done` | 45 min |
+| Client `done` | 120 min |
+| Extra-language client | 30 min each |
+| Server stop | 3 min, then SIGKILL |
+
+- Fail fast when a log line matches the oracle's patterns (`Fatal errors were detected during the transition`, `Minecraft ran into a problem! Report saved to:`, `---- Minecraft Crash Report ----`, `Caught exception from`).
+- Restart a side once on exit 134/137 or an OOM pattern. A client restart reuses the running server.
+- Run each JVM in its own process group with `setsid` and kill the group on timeout.
+- The console shows phase transitions and per-collector counts. Full logs go to `logs/` in the store.
+
+### 11.6 Runner budget (unverified until M3/M5 measure it)
+
+- 4 vCPU and 16 GB: a 5 GB server heap plus a 7 GB client heap is planned. For reference, the oracle exported with a 6 GB heap and alu's client used 8 GB; upstream's smoke test (boot only) runs a 2 GB server and a 3.4–4.4 GB client on the same runner type. If peak RSS leaves no headroom, the order of fallbacks is: a 4 GB server, then singleplayer (Q1).
+- Disk (unverified): about 1.3 GB of zips, about 3 GB unpacked, about 0.3 GB of Mojang files, and 0.5–1 GB of raw input and databases per release, against about 19 GB free. Delete `/usr/local/lib/android` (about 10 GB) when the free space falls under 10 GB.
+- Time: alu's docs give about ten minutes for an export on the maintainer's machine, which has a GPU (alu `brain/README.en.md`); its script docstring says about a quarter of an hour. llvmpipe and a cold start make an estimate of 60–120 minutes per release (unverified).
+
+### 11.7 Local runs
+
+The same commands. Set `ALMANAC_DISPLAY` to use a real desktop (the owner's GPU box), or install Xvfb. When a package install needs `sudo`, print the command for the owner, for example `sudo apt-get install -y xvfb libgl1-mesa-dri libegl1 libegl-mesa0 xauth`. Local runs write to the `file:` store. Published builds come from CI, which keeps the renderer uniform for icons.
+
+## 12. Exporter mod
+
+### 12.1 Layout
+
+```
+exporter/
+  settings.gradle.kts, build.gradle.kts, gradle.properties, dependencies.gradle,  # GTNH template as in alu mod/: settings plugin
+  repositories.gradle, gradlew                                                   # 2.0.33, blowdryer 0.2.2, Gradle 9.7.1, Forge 10.13.4.1614
+  src/main/java/io/github/igoforth/almanac/
+    AlmanacMod.java          @Mod(modid = "gtnhalmanac"), does nothing unless -Dalmanac.out is set
+    run/Run.java             lifecycle, ready/done markers, run.json, watchdog
+    run/Collector.java       interface: id(), side(), present(), collect(Sink)
+    out/JsonlSink.java       gzip JSONL writer with .part + rename; NbtJson (typed NBT §6.1)
+    reflect/Reflect.java     cached reflective access; vanilla/Forge members by MCP and SRG names
+    server/…                 registry collectors (§12.3)
+    client/…                 ClientDriver (join, readiness), view collectors (§12.4), Hover, IconRenderer
+  src/test/java/…            JUnit for pure code: NbtJson, Reflect name resolution, slot mapping
+```
+
+Compile against Forge, plus `compileOnly` NotEnoughItems (alu pins `2.8.171-GTNH:dev`, with `transitive = false`). GT is reached through era adapters (§12.6): each era is its own source set compiled `compileOnly` against that era's GT dev jar (`transitive = false`), so the rework-era adapter reuses the oracle's typed code (`GtnhCalcOracleExporter`) rather than rewriting it as reflection. An adapter's classes are loaded only when its marker class is present. Everything else is reached by reflection: StructureLib, Chisel, Thaumcraft, Forestry, IC2, kubatech, BlockRenderer6343 and ChromaticTooltips. The jar contains only this project's classes.
+
+### 12.2 Lifecycle and properties
+
+- Properties: `almanac.out`, `almanac.release`, `almanac.exporterTree`, `almanac.join` (client), `almanac.only` (comma-separated collector ids), `almanac.lang` (client, matching `options.txt`; `en_US` except in `--verify-locale` runs), `almanac.icons.size` (default 32), `almanac.limit.<collector>` (seconds).
+- Server: on `FMLServerStartedEvent`, write `ready`, then run the server collectors on a non-daemon worker thread and write `run.json` and `done`. Keep the server running for the client.
+- Client: the tick-driven driver (alu `ExportClient`) joins from the title screen. It waits for `NEIClientConfig.isLoaded`, `ItemList.loadFinished`, a handler count stable for ≥600 ticks, and ≥1200 ticks in the world. It runs the collectors on a worker thread and hands GL work to the client thread. It writes `run.json` and `done`, then calls `mc.shutdown()` with a 90 s watchdog.
+- Every collector runs inside `catch (Throwable)`. The status is `absent` (mod or class missing), `failed` (threw before writing a row), `partial` (wrote rows, then hit an error or a time limit; the notes say which), or `complete`. A failed collector leaves the others running.
+
+### 12.3 Server collectors
+
+| Id | Reads | Milestone |
+|---|---|---|
+| `mods` | `Loader.instance().getModList()` with versions | M3 |
+| `fluids` | `FluidRegistry` | M3 |
+| `oredict` | `OreDictionary.getOreNames/getOres` | M3 |
+| `gregtech-maps` | `RecipeMap.ALL_RECIPE_MAPS`, `GTRecipe` fields, catalysts from `GregTechAPI.METATILEENTITIES` (era adapters, §12.6) | M3 |
+| `crafting` | `CraftingManager` (shaped, shapeless, ore variants; width and height through MCP+SRG names; ore inputs resolved to names by list identity with `OreDictionary.getOres(name)`, then by an exact member match (unverified technique)) | M3 |
+| `smelting` | `FurnaceRecipes.smelting()` | M3 |
+| `chisel` | `CarvingUtils` | M5 |
+| `thaumcraft` | `ThaumcraftApi` collections, essentia smelting | M8 |
+| `forestry-bees`, `ic2-crops`, `cropsnh-crops`, `kubatech-mobs` | As in the oracle's adapters | M8 |
+| `gregtech-veins` | `GT5OreLayerHelper`, `GT5OreSmallHelper`, `GT5UndergroundFluidHelper` | M8 |
+| `gregtech-overclocks` | `OverclockCalculator` by reflection, coil profiles | M8 |
+
+### 12.4 Client collectors
+
+| Id | Reads | Milestone |
+|---|---|---|
+| `mods` | Client mod list | M5 |
+| `nei-items` | NEI `ItemList` in order, with NBT | M5 |
+| `names` | Display names of items and fluids in the run's language, each with `getUnlocalizedName(stack)` (items) or `getUnlocalizedName()` (fluids) | M5 |
+| `nei-pages` | Every handler: id, class, overlay id, name, mod, catalysts, read mode, truncation | M5 |
+| `nei-recipes` | Every page's recipes (GT pages included, for G5), with full permutation lists; fluid displays resolved to names | M5 |
+| `structures` | StructureLib in BlockRenderer6343's `TrackedDummyWorld` (alu) | M5 |
+| `blocks` | Block colours, light, falling | M5 |
+| `tooltips` | Plain/Shift/Ctrl hover capture through `Hover` (alu), ChromaticTooltips by reflection | M5 |
+| `icons`, `fluid-icons` | FBO renders on black and on white, giving alpha (alu); GL state saved and restored per icon, GT tint, cell compositing (oracle); blank/magenta/checkerboard reported as gaps | M5 |
+
+### 12.5 Languages
+
+- English (`en_US`) is the full export from the game, with `names.source = 'game'`.
+- Every other language in the release's `languages` list (empty by default; `zh_CN` is the first candidate, in M9) resolves statically at build time, from each subject's unlocalized key. Resolution order, first hit wins, and `names.source` records which:
+  1. `translations`: the GTNH-Translations overlay for that language, at the commit pinned in the catalog;
+  2. `mod-lang`: the mod jar's own `assets/<modid>/lang/<lang>.lang`;
+  3. `gregtech-lang`: `GregTech_<lang>.lang` from GTNH-Translations, for GT's generated keys.
+- Names that mods build in code have no lookup key (TiC parts and GT material-composed names, for example). They get no row in that language, and `report.json` counts them per mod.
+- `--verify-locale <lang>` (dispatch only) runs one extra client launch with `almanac.only=names,tooltips` in that language (keyed by `localeKey`, §10). The build then compares it with static resolution and reports the disagreements per mod. Game-captured names replace static ones only when the owner turns that on for a language.
+- Adding a language changes `staticKey` and `buildKey`, never `gameKey`, so no release relaunches the game for it.
+- The client pack ships no GTNH-Translations overrides (checked 2026-12-20). Translations track the daily dev build through rolling `<lang>-latest` releases, with no per-version tags. For a stable release, the static stage reads the GTNH-Translations commit nearest before the release date (unverified pairing), pinned as `translations` in the catalog entry and recorded in `dataset.translations_commit`. Q6 covers this.
+- Quest and guide text in other languages come from the same overlay, read by the static stage.
+
+### 12.6 GT API eras
+
+The oracle compiles against GT `5.09.54.20` and links only to post-rework names (`gregtech.api.recipe.RecipeMap`, `gregtech.api.util.GTRecipe`, `MTE*`). Older packs use `GT_Recipe` and `GT_Recipe_Map` (unverified boundary). `gregtech-maps` therefore holds one adapter per API era, each compiled against its era's GT dev jar (§12.1), and picks it by class presence at runtime. The `rework` era ships in M3 for 2.9.3. Each older era lands in M7, with the boundaries found by bisecting releases, and the boundary releases are recorded in the adapter's source comment.
+
+## 13. CI workflows
+
+All third-party actions are pinned by full commit SHA. Node comes from `.tool-versions` through `actions/setup-node`'s `node-version-file`, which supports `.tool-versions` (checked 2026-12-20). Java comes from `actions/setup-java` (Temurin). Workflows call `pnpm almanac …` and nothing else of substance.
+
+### 13.1 `ci.yml`: pull requests and pushes
+
+- Triggers: `pull_request`, `push` to any branch. Permissions: `contents: read`. No secrets.
+- Jobs:
+  - `check`: `pnpm check`, `pnpm typecheck`, `pnpm test` on Node 26.
+  - `compat`: build the fixture databases on Node 26, then open them and run the view queries on Node 24.
+  - `exporter`: `./gradlew build` on JDK 25 with `gradle/actions/setup-gradle` caching, plus JUnit.
+
+### 13.2 `discover.yml`: new releases
+
+- Triggers: `schedule: '17 6 * * *'`, `workflow_dispatch`. Permissions: `contents: write`, `actions: write`. Environment: `store`.
+- Steps:
+  1. `pnpm almanac discover` (versions.json).
+  2. When the catalog changed, `pnpm almanac mirror --missing` (download the upstream zip, record sha256 and size, upload to `packs/`).
+  3. Commit `catalog/` to `main` as `catalog: add <releases>`.
+  4. `gh workflow run export.yml`. A commit pushed with `GITHUB_TOKEN` starts no new push-triggered run, while `workflow_dispatch` always does (GitHub docs, checked 2026-12-20).
+- It also HEADs every catalogued URL and opens an issue when an upstream size or Last-Modified changed.
+
+### 13.3 `export.yml`: reruns
+
+- Triggers: `push` to `main` with paths `exporter/**`, `packages/**`, `catalog/**`, `pnpm-lock.yaml`, `.github/workflows/export*.yml`; and `workflow_dispatch` with inputs `releases` (default `active`), `stage` (`auto`|`game`|`static`|`build`) and `force` (boolean).
+- `concurrency: {group: export, cancel-in-progress: false}`. GitHub keeps one pending run, the newest.
+- Jobs:
+  1. `plan` (environment `store`): `pnpm almanac plan --json` writes the matrix `[{release, outcome, jdk}]`, dropping `none` entries. For `push` events the release set is every `active` release.
+  2. `exporter`, when any entry launches the game: Gradle build, then upload the jar as an artifact.
+  3. `release`: `uses: ./.github/workflows/export-release.yml` with `strategy: {matrix: <plan>, fail-fast: false, max-parallel: 8}`. A matrix over a reusable-workflow job is supported (unverified). The account-wide limit is 20 concurrent jobs on the Free plan, so 8 leaves room for the owner's other repositories.
+  4. `index` (`if: always()`, environment `store`, `issues: write`): `pnpm almanac index` writes the missing `changes.sqlite` files in version order, rebuilds `index.json`, writes the job summary (per-release outcome, counts, gate results, changes against the predecessor), opens or updates an `export-failure` issue per failing release, closes issues for releases that pass, and runs `almanac prune`.
+
+### 13.4 `export-release.yml`: one release, reusable
+
+- Input: `release`, `outcome`, `jdk`. `timeout-minutes: 300`. Environment: `store`.
+- Steps:
+  1. Checkout.
+  2. Node and pnpm, `pnpm install --frozen-lockfile`.
+  3. Temurin `jdk`, when the game is needed.
+  4. `sudo apt-get install -y xvfb libgl1-mesa-dri libegl1 libegl-mesa0 xauth` (upstream's list), when the game is needed.
+  5. Restore the Mojang cache.
+  6. Download the exporter artifact.
+  7. Free disk space when needed.
+  8. `pnpm almanac export ${{ inputs.release }} --expect ${{ inputs.outcome }}`. The CLI recomputes the plan and stops when it differs from `outcome`, for example when another run published in between. One step runs fetch, game, static, build, gate and publish, so data stays in the job and the store and never goes through artifacts. A dispatch `stage` or `force` input is passed through as `--stage`/`--force`.
+- The job fails when gates fail. The previous pointer stays live (§14).
+
+### 13.5 `daily.yml`: newest daily build
+
+- Triggers: `schedule: '41 7 * * 1'` (weekly), `workflow_dispatch`.
+- `pnpm almanac discover --daily` resolves the newest release of `GTNewHorizons/GTNH-Daily-Builds`, for example `daily-2026-12-20+905`. Its asset names follow DAXXL's `GTNH-daily-<date>-server-java17-26.zip` / `-mmcprism-java17-26.zip` (unverified).
+- It then calls `export-release.yml` for the rolling release id `daily`, unmirrored, with the upstream tag recorded in `dataset.release`.
+
+### 13.6 Secrets and environments
+
+The `store` environment can deploy only from `main`. It holds `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (a token scoped to the `gtnh-almanac` bucket). Pull-request runs never see it. `.env.example` lists the same names plus `ALMANAC_STORE`, `ALMANAC_WORK`, `ALMANAC_CACHE` and `ALMANAC_DISPLAY`.
+
+## 14. Quality gates
+
+`packages/gates` runs after every build. The thresholds are in `packages/gates/thresholds.json`. Exceptions go in `catalog/acknowledged.json` as `{release, gate, subject, reason, untilBuildKey?}`, and each one is reviewed in a PR. A build is published only when every hard gate passes. Otherwise its report goes to `rejected/` and the current pointer stays.
+
+`almanac promote <release> <buildKey>` (dispatch input `promote` on `export.yml`) is the only other way a pointer moves. It points the release at a stored build: either a rollback to an entry in the pointer's `previous` list, or a reviewed promotion of a `rejected/` build, which also writes the matching entries to `catalog/acknowledged.json` in the same commit.
+
+**Baselines.** **S** is the currently published build of the same release. **P** is the published build of `previous_release`.
+
+| Gate | Checks | Kind |
+|---|---|---|
+| G1 completion | Both sides wrote `done` with `status: ok`. Every collector is `complete`, or `absent` where the mod is not loaded, or `partial` only for collectors marked partial-tolerant (NEI per-item pages), with `categories.truncated` set | hard |
+| G2 integrity | Raw rows pass zod: 0 invalid rows for registry collectors, ≤0.1% for NEI collectors. `PRAGMA integrity_check = 'ok'`. `foreign_key_check` is empty. No key collisions (§6.4) and no category collisions (§6.3). No runtime numeric ids: no `neiFluidDisplay` or other fluid-display items in slots. `application_id` and `user_version` are set | hard |
+| G3 same-release regression (vs S) | Per category, recipes ≥ 99.5% of S, and no category of S missing. Items ≥ 99.9% of S. English name coverage ≥ S − 0.1 pp. Icon coverage ≥ S − 0.5 pp. Tooltip coverage ≥ S − 1 pp | hard |
+| G4 neighbour sanity (vs P) | Total recipes within ±15% of P. At most 5 of P's categories missing. Items within ±10% | hard |
+| G5 cross-source | Per GT map, server recipes compared with NEI GT page recipes by comparison key (§6.4). Crafting, smelting and Thaumcraft counts compared with their NEI pages. Declared special-case map ids present | report, hard only when a map has server recipes and 0 NEI recipes |
+| G6 determinism | Rebuilding the same raw input gives the same `content_hash`. Shuffling the input order gives the same hash | CI test on fixtures (`pnpm test`), plus `almanac export --stage build --verify` on dispatch |
+| G7 key stability | When `packKey` equals S's and `user_version` is unchanged: per category, at least 99.5% of S's recipe keys are still present, or 100% when `gameKey` and `staticKey` also equal S's. Added keys are reported, never failed. This is the gate against id churn on a re-export of the same pack | hard |
+| G8 consumer compatibility | The release job checks `application_id` and `user_version` and runs the §5.5 view queries on the built DB. The CI `compat` job opens fixture DBs built from the same DDL under Node 24 `node:sqlite` | hard |
+
+The summary for every build also lists keys gained and lost per category against S and against P, so an exporter change shows its effect.
+
+## 15. Release catalog and support policy
+
+### 15.1 Catalog entry (`catalog/releases.json`, sorted by version)
+
+```json
+{
+  "id": "2.9.3", "label": "2.9.3", "channel": "stable", "line": "2.9",
+  "date": "2026-12-13", "maxJava": 26, "jdk": 25, "status": "active", "reason": null,
+  "server": { "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.9.3_Server_Java_17-26.zip", "size": 572786303, "sha256": "…" },
+  "client": { "url": "https://downloads.gtnewhorizons.com/Multi_mc_downloads/GT_New_Horizons_2.9.3_Java_17-26.zip", "size": 754596395, "sha256": "…" },
+  "manifest": "DreamAssemblerXXL@<commit>:releases/manifests/2.9.3.json",
+  "translations": "GTNH-Translations@<commit nearest before the release date>",
+  "languages": []
+}
+```
+
+- `id` is normalized to lowercase with hyphenated stages: `2.5.0-RC1` → `2.5.0-rc-1`, `2.9.0-RC-1` → `2.9.0-rc-1`. `label` keeps upstream's spelling.
+- A label that is not a version (`April fools 2025`) gets a slug id (`april-fools-2025`), `channel` and `line` `null`, and status `excluded`; it sorts after every version, by id. Such a pack has no place in the release order, so no override can make it `active`.
+- Every entry has every key. Values not known yet are `null`: `size` and `sha256` until `almanac mirror`, `manifest` and `translations` until they are pinned, `reason` while `active`.
+- `channel` comes from the version string: no suffix means `stable`, and `-beta-N`/`-rc-N` means `beta`. So 2.4.1 is stable, even though the site labels it "Beta release" and serves its files from `betas/`.
+- URLs are copied from versions.json, never rebuilt from a pattern; the Java suffix changes per release (`17-20` … `17-26`). `catalog/overrides.json` holds the reviewed corrections: the 2.5.0-RC1 URLs 404, and the real files are named `2.5.0-RC-1` (checked 2026-12-20).
+- `sha256` is filled by `almanac mirror`, since upstream publishes no hashes and its ETags are multipart, not MD5. A rediscover keeps the recorded `size`, `sha256`, `manifest` and `translations`, even when an upstream URL changes: discover reports the change, and `mirror` then compares the new file with the recorded hash.
+- A release that versions.json stops listing stays in the catalog as recorded, and discover reports it.
+- `catalog/overrides.json` is keyed by release id: `{enabledFrom, releases: {<id>: {server?, client?, note?, status?, reason?, languages?}}, disableMods: [{mod, reason}]}`. A URL correction needs a `note`; a forced status (`pending`, `on-demand` or `excluded`, never `active`) needs a `reason`. `languages` comes only from here.
+- `manifest` pins the DreamAssemblerXXL manifest (mod list and `side` per mod, used for reports and §11.4). `translations` pins the GTNH-Translations commit the static stage reads.
+- Every status other than `active` carries a `reason`, and `index.json` repeats it, so consumers see a gap with its cause.
+
+### 15.2 Policy
+
+| Status | Meaning | Who |
+|---|---|---|
+| `active` | Exported automatically and rerun on every exporter, normalizer or schema change; gated | Every stable x.y.z ≥ `enabledFrom`, plus every beta/RC of a line with no stable yet |
+| `pending` | In scope, waiting for exporter support (an older GT API era) | Stables older than `overrides.enabledFrom` |
+| `on-demand` | Built only by `workflow_dispatch`; never rerun automatically; the build is kept | Betas/RCs whose line has shipped x.y.0 |
+| `excluded` | Not built; the reason is recorded | April Fools 2025 (`april-fools-2025`), and any label that is not a version |
+
+- **How far back: 2.4.0.** It is the oldest pack on `downloads.gtnewhorizons.com` and the oldest with a Java 17+ variant. 2.1.2.0–2.3.7 have no official zips (every pattern 404s). They could only be assembled from DreamAssemblerXXL manifests (`releases/manifests/old/` at `fb179da7`) plus third-party jars with unclear redistribution, on Java 8. They stay out of the catalog. That route is a separate project decision.
+- **Betas/RCs:** a new pre-release is `active` while its line has no stable. When x.y.0 ships, the line's pre-releases become `on-demand`, and their last builds stay published with their schema.
+- **Dailies:** the newest GTNH-Daily-Builds release, exported weekly into the rolling `daily` slot, and only that slot is kept. Upstream keeps about two weeks of dailies (19 releases on 2026-12-20). Its S baseline is the previous `daily` build, judged with the G4 thresholds in place of G3, because dailies move week to week. Its P is the newest stable, so `changes.sqlite` shows what the dev build adds since the last stable.
+- **Experimental builds:** out of scope. They exist only as DAXXL Actions artifacts with 1-day retention and need a GitHub login.
+- **Counts on 2026-12-20:** versions.json has 44 entries: 20 stables (2.4.0, 2.4.1, 2.5.0–2.5.1, 2.6.0–2.6.1, 2.7.0–2.7.4, 2.8.0–2.8.4, 2.9.0–2.9.3), 23 betas/RCs (all `on-demand`, since every line has shipped) and April Fools. `enabledFrom` starts at `2.9.3`. It moves down as M7 lands era adapters, until all 20 stables are `active`.
+
+### 15.3 Order and predecessor
+
+Version order is `(major, minor, patch, stage, n)` with stage `beta < rc < stable`. The `previous_release` of a stable is the nearest lower stable. For a beta/RC it is the nearest lower release of any channel. For `daily` it is the newest stable. `index.json` is always in version order.
+
+## 16. Consumer contract
+
+- **Pull:** `almanac pull <release> [--images] [--changes] --out <path>`. It reads `index.json`, downloads `data.sqlite.zst`, checks the sha256 recorded in the pointer, decompresses to `<path>.part`, then renames. The brain host runs this from its deploy script.
+- **Open:** read-only, with `new DatabaseSync(path, { readOnly: true })` (works on Node 24.22.2, checked 2026-12-20). Check `PRAGMA application_id = 1196707400` and a known `user_version` before querying.
+- **Persist** `kind:key` and recipe keys; they are valid across rebuilds and across releases while the recipe is unchanged. `recipe_changes` in `changes.sqlite` maps a persisted key to its successor.
+- **Read completeness** from `collectors` and `categories.truncated`. A missing domain shows as an `absent`/`partial` collector, never as silently empty tables.
+- **Packdata bridge** (M6): `almanac emit packdata <release> --out DIR` writes alu's current `brain/packdata/*` files from a release's databases. The brain switches data source with no code change, and alu's own tests become the acceptance test for the dataset.
+- **First consumer, the alu brain** (work in the alu repository, M10, after the bridge): replace the `brain/src/packdata/*` loaders with SQL over §5.5 views. Recipe `ref` becomes the recipe key, which also gives the planner a stable binding instead of its recipe-signature snapshot. Fluids come from `fluids`, icons from `images.sqlite`, quests and guide from the M6 tables. English is the primary language, with `names.lang = 'zh_CN'` added when M9 lands.
+
+## 17. Open questions
+
+Each has a working default. The milestone named settles it with a measurement.
+
+| # | Question | Default | Settle in |
+|---|---|---|---|
+| Q1 | One JVM in singleplayer instead of server + client? Upstream's HeadlessNH drives `SINGLEPLAYER`, `MULTIPLAYER` and `COMBINED` modes with marker files in its CI (checked at `4eea6e6`). One client zip and one heap, but the registry would come from the client pack's config | Dedicated server + joined client | M5: compare registry-collector output both ways on 2.9.3 |
+| Q2 | Do a 5 GB server and a 7 GB client fit in 16 GB with llvmpipe? | Yes (unverified) | M5: measure peak RSS; fall back to a 4 GB server, then Q1 |
+| Q3 | Icon correctness and throughput under llvmpipe (alu only ever rendered on a GPU) | Accept gaps within G3 | M5 |
+| Q4 | Which releases bound each GT API era? | Bisect | M7 |
+| Q5 | Does every NEI version from 2.4.0 on expose a handler id? | Fall back to class + overlay id | M5/M7 |
+| Q6 | Pairing GTNH-Translations with stable releases | Nearest commit before the release date | M9 |
+| Q7 | Daily asset names on GTNH-Daily-Builds | DAXXL names | M7 |
+| Q8 | Public text-only channel | Off (owner decides) | Owner |
+| Q9 | Derived machine-config tables from tooltips, and the replayed formulas (EEC drops, sparge) | Left out | After M8 |
+| Q10 | Which registry names belong on the NBT identity allowlist (§6.1) | NEI-listed stacks plus a seed list; extend from the build's multi-NBT report | M5 |
+| Q11 | Is the bigram `search_cjk` table (§5.3) good enough for CJK search | Bigrams plus single characters | M9 |
+| Q12 | A derived `history.sqlite` (key → first/last release) | Not built | After M7 |
+| Q13 | Does upstream's prism-bootstrap + HeadlessNH stack carry our jar, properties and join? | Try it first (§11.4 step 0); own launcher as fallback | M5 spike |
+| Q14 | Does the oracle's AE2FC NEI stub shim apply to any release? | Apply only when a mod references `com/glodblock/github/nei/object/IRecipeExtractor` and no jar provides it | M5/M7 |
+| Q15 | Does `level-type=FLAT` shorten GTNH server boot? | Yes (unverified) | M3 |
+
+## 18. Build order
+
+Each milestone ends with `pnpm check && pnpm typecheck && pnpm test` green locally and in `ci.yml`, plus the "done when" below.
+
+### M1: scaffold and catalog (one sitting, no game, no store)
+
+**Create:**
+- Root files: `package.json`, with scripts `almanac` (build, then run `packages/cli/dist/main.mjs`), `build`, `dev`, `lint`/`lint:fix`, `format`/`format:fix`, `check`/`check:fix`, `typecheck`, `test` and `test:e2e`, plus `engines.node >=26` and `packageManager: pnpm@<latest>` (pnpm 12.16.1 is installed locally, checked 2026-12-20).
+- `pnpm-workspace.yaml`: `packages/*`, a `catalog:` with zod v4, commander, vitest, tsdown, typescript, @types/node and @biomejs/biome, and `allowBuilds:`.
+- `.tool-versions` with the newest Node 26 that `asdf latest nodejs 26` reports (26.15.1 on 2026-12-20, unverified as installed; the `node:sqlite` checks in this document ran on 26.13.0 and 24.22.2).
+- `tsconfig.base.json` per workspace conventions, Biome per `ai_polymarket/biome.json`, and `vitest.config.ts`.
+- `.gitignore`: `node_modules`, `dist`, `.almanac/`, `exporter/build`, `exporter/.gradle`, `.env`, and `!.env.example`.
+- `.env.example`, `LICENSE` (MIT), and `NOTICE` (the two upstream MIT notices).
+- `.claude/settings.local.json` with a read-only allow list: `rg`, `fd`, `ls`, `cat`, `pnpm check`, `pnpm typecheck`, `pnpm test`, `pnpm almanac plan`, `mcp__github__get_file_contents`, `mcp__github__list_releases`, `mcp__github__get_latest_release`, `mcp__github__list_commits`, and the sandbox on.
+- `packages/catalog`: zod schema for versions.json, release-id parsing and ordering, channel rule, JDK rule, policy and status, and a merge with the existing catalog that keeps recorded sha256 and size.
+- `packages/cli`: commander with `discover [--from <file>]` and `catalog` (prints a table).
+- `catalog/overrides.json` (`enabledFrom: "2.9.3"`, the 2.5.0-RC-1 URL fix, `april-fools-2025` excluded, `disableMods`), plus the generated `catalog/releases.json`.
+- `.github/workflows/ci.yml` (the `check` job).
+- `docs/STATUS.md`: milestone, what landed, measurements, next step.
+
+**Tests** (synthetic `tests/fixtures/versions.sample.json` with unordered keys, an RC1 typo, April Fools, 2.4.1 under `betas/`, and an entry with `maxJavaVersion` 20 and one with 26): id normalization, version order, channel, JDK choice, status assignment, deterministic catalog output, and sha256 kept across a rediscover.
+
+**Done when:** the fixture tests pass; `pnpm almanac discover` against the live versions.json writes every entry with a status (on 2026-12-20 that was 44 entries: 2.9.3 `active`, 19 stables `pending`, 23 `on-demand`, 1 `excluded`; a newer upstream release changes the counts, not the rule); running it twice gives byte-identical output; and CI passes on GitHub.
+
+### M2: schema, identity, builder on fixtures
+
+- `packages/schema`: the §5.2 DDL, zod raw schemas for `mods`, `fluids`, `oredict`, `gregtech-maps`, `crafting`, `smelting`, `nei-items`, `names`, `nei-pages` and `nei-recipes`, identity functions (§6), and NBT canonicalization.
+- `packages/build`: raw directory → `data.sqlite` and `keys.jsonl.zst`, the §4 source table, aliases, dedupe into `copies`, content hash (§5.7), and `changes.sqlite` from two key files.
+- `almanac build <raw> --out` and `almanac dump`.
+- Golden tests for every key form. G6 shuffle test. `compat` job (Node 24 opens the fixture DB).
+- **Done when** the fixture builds deterministically, the measured size per 10k fixture recipes is recorded here, and the `compat` job passes.
+
+### M3: harness and server export of 2.9.3
+
+- `packages/harness`: fetch (resume, sha256, cache), unpack, JDK rule, server launch from the start script, supervision.
+- `exporter/`: Gradle template, lifecycle, `JsonlSink`, `NbtJson`, `Reflect`, and the M3 server collectors from §12.3.
+- `export.yml` with dispatch only, using a `file:` store in the runner's temp directory. The job summary shows counts, and nothing is uploaded.
+- **Done when** a dispatch run for 2.9.3 finishes with every M3 collector `complete`, its build passes G1/G2, and boot and export times plus peak RSS are recorded in §11.6.
+
+### M4: store, publish, gates, automatic reruns
+
+- `packages/store` (`file:`, `r2:`), pointers, `index.json`, `prune`, and `mirror`.
+- `packages/gates` G1–G4, G7 and G8, plus `almanac promote` (rollback and reviewed promotion).
+- `plan`, full `export.yml` with `export-release.yml` on push, and `discover.yml`.
+- `almanac pull`.
+- **Done when:**
+  - a push to `main` publishes 2.9.3;
+  - a push that changes only `packages/build` rebuilds it with outcome `build` and no game launch;
+  - an integration test on the `file:` store, using raw input with one category removed, is rejected by G3. The pointer stays, `rejected/` holds the report, and the index job's issue path, run against a stubbed `gh`, opens an `export-failure` issue.
+
+### M5: client export
+
+- Client launcher, Xvfb, readiness driver.
+- Client collectors (§12.4), plus `chisel` on the server.
+- `images.sqlite`, the §5.3 M5 tables, G5.
+- Settle Q1–Q3, Q5, Q10 and Q14.
+- **Done when** 2.9.3's published build has NEI items, English names, every NEI page, structures, Chisel groups, tooltips and icons, with coverage recorded as S for G3.
+
+### M6: static readers
+
+Port `make-packdata.py` `quests`, `guide` and `textures` to `packages/static`. Fill the quest, guide and `block_textures` tables. The readers can be written in parallel with M5, since they need no game.
+
+Then add `almanac emit packdata` (§16). **Done when** the packdata emitted from 2.9.3's published build passes alu's brain test suite with the brain pointed at it, and the differences from alu's own 2.9.0 export are listed in the summary.
+
+### M7: backfill and dailies
+
+Activate 2.9.0–2.9.2, then each older line. For each line, add the GT era adapter, fix the aliases, move `enabledFrom` down and land the first green build. Add `daily.yml`. Settle Q4 and Q7. **Done when** all 20 stables are `active` and green.
+
+### M8: remaining registry domains
+
+Thaumcraft, bees, crops, mobs, veins, overclocks.
+
+### M9: languages and search
+
+Static resolution of `zh_CN` names, quests and guide (§12.5), `search_cjk` (§5.3), and one `--verify-locale zh_CN` run on 2.9.3 to measure static resolution against the game. Settle Q6 and Q11.
+
+### M10: brain migration (alu repository)
+
+`brain/src/packdata` on `node:sqlite` and the §5.5 views, with planner bindings on recipe keys.

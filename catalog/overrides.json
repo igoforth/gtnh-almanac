@@ -1,0 +1,24 @@
+{
+  "enabledFrom": "2.9.3",
+  "releases": {
+    "2.5.0-rc-1": {
+      "server": "https://downloads.gtnewhorizons.com/ServerPacks/betas/GT_New_Horizons_2.5.0-RC-1_Server_Java_17-21.zip",
+      "client": "https://downloads.gtnewhorizons.com/Multi_mc_downloads/betas/GT_New_Horizons_2.5.0-RC-1_Java_17-21.zip",
+      "note": "versions.json spells the files 2.5.0-RC1, and those URLs 404; the files are named 2.5.0-RC-1 (checked 2026-12-20)"
+    },
+    "april-fools-2025": {
+      "status": "excluded",
+      "reason": "April Fools 2025 joke edition, outside the progression line"
+    }
+  },
+  "disableMods": [
+    {
+      "mod": "Opis",
+      "reason": "carries no recipes and breaks headless starts; alu removes it to start its client"
+    },
+    {
+      "mod": "CraftPresence",
+      "reason": "carries no recipes and breaks headless starts; alu removes it to start its client"
+    }
+  ]
+}
