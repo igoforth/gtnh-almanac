@@ -221,12 +221,13 @@ describe("the fixture build", () => {
 
 	it("keeps identity fields in extra and clamps negative EU/t", () => {
 		expect(recipesIn("gt:gt.recipe.fusionreactor").map((r) => r.extra)).toEqual(
-			['{"fusionStartupEu":160000000}'],
+			['{"fusion_threshold":160000000}'],
 		);
 		expect(
 			recipesIn("gt:gt.recipe.dieselgeneratorfuels").map((r) => r.eut),
 		).toEqual([0]);
 		expect(report.notes).toContain("1 recipes with negative EU/t clamped to 0");
+		expect(report.notes).toContain('oredict: 1 ore name "" left out');
 	});
 
 	it("sorts NEI slots, so permutation order does not split a recipe", () => {

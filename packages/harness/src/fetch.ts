@@ -56,12 +56,22 @@ export async function fetchFile(
 	attempts = 5,
 ): Promise<FetchedPack> {
 	// Before `almanac mirror` records a hash, the cache remembers which file a URL gave last time.
-	const urlRecord = join(packs, "urls", createHash("sha256").update(pack.url).digest("hex").slice(0, 16));
-	const known = pack.sha256 ?? (await readFile(urlRecord, "utf8").then((t) => t.trim(), () => null));
+	const urlRecord = join(
+		packs,
+		"urls",
+		createHash("sha256").update(pack.url).digest("hex").slice(0, 16),
+	);
+	const known =
+		pack.sha256 ??
+		(await readFile(urlRecord, "utf8").then(
+			(t) => t.trim(),
+			() => null,
+		));
 	if (known !== null) {
 		const cached = join(packs, `${known}${ext}`);
 		const size = await sizeOf(cached);
-		if (size !== null && (pack.size === null || size === pack.size)) return { url: pack.url, path: cached, sha256: known, size };
+		if (size !== null && (pack.size === null || size === pack.size))
+			return { url: pack.url, path: cached, sha256: known, size };
 	}
 	await mkdir(join(packs, "partial"), { recursive: true });
 	const part = join(

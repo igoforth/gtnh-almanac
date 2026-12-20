@@ -171,7 +171,13 @@ export async function collect(rawDir: string): Promise<Collected> {
 		});
 	}
 
-	for (const o of await read(server, "oredict")) model.addOre(o.ore, o.members);
+	let emptyOres = 0;
+	for (const o of await read(server, "oredict")) {
+		if (o.ore === "") emptyOres++;
+		else model.addOre(o.ore, o.members);
+	}
+	if (emptyOres > 0)
+		out.notes.push(`oredict: ${emptyOres} ore name "" left out`);
 
 	// The item catalog first: NEI's own NBT entries decide which NBT is identity.
 	const neiItems = (await read(client, "nei-items")).sort(

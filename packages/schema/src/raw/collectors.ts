@@ -23,7 +23,8 @@ export const FluidRecord = z.strictObject({
 
 /** `oredict` (server): one record per ore name, members as registered (meta 32767 = any). */
 export const OreRecord = z.strictObject({
-	ore: z.string().min(1),
+	/** As registered; 2.9.3's dictionary holds an empty name, which the builder leaves out with a note. */
+	ore: z.string(),
 	members: z.array(
 		z.strictObject({ r: z.string().min(1), m: z.int().min(0).max(32767) }),
 	),

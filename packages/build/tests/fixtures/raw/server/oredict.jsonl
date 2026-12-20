@@ -3,3 +3,4 @@
 {"ore":"plankWood","members":[{"r":"minecraft:planks","m":32767}]}
 {"ore":"circuitBasic","members":[{"r":"gregtech:gt.metaitem.01","m":32700},{"r":"IC2:itemPartCircuit","m":0}]}
 {"ore":"dustUnused","members":[]}
+{"ore":"","members":[{"r":"minecraft:stone","m":0}]}
