@@ -3,7 +3,7 @@
 | Milestone | State | Notes |
 |---|---|---|
 | M1 scaffold and catalog | complete | `ci` green on GitHub (`igoforth/gtnh-almanac`, run 50686216892, 26 s). |
-| M2 schema, identity, builder on fixtures | complete locally | `compat` job to confirm on GitHub. |
+| M2 schema, identity, builder on fixtures | complete | `check` and `compat` green on GitHub (run 50688249567). |
 | M3 harness and server export of 2.9.3 | next | DESIGN §18 M3: first game launch. |
 
 ## M2: schema, identity, builder on fixtures (2026-12-20)
