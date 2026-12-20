@@ -2,7 +2,7 @@
 
 | Milestone | State | Notes |
 |---|---|---|
-| M1 scaffold and catalog | landed locally | CI has not run on GitHub yet: the repository is not created. |
+| M1 scaffold and catalog | complete | `ci` green on GitHub (`igoforth/gtnh-almanac`, run 50686216892, 26 s). |
 | M2 schema, identity, builder on fixtures | next | DESIGN §18 M2. No game, no store. |
 
 ## M1: scaffold and catalog (2026-12-20)
@@ -43,9 +43,19 @@
   reads other packages' sources without building them first.
 - `pnpm almanac` sends the build output to stderr, so the CLI owns stdout. M4's `plan --json` depends on that.
 
+**Coordination with alu (2026-12-20).** The alu session's answers are now in DESIGN §2, §16 and §18 M6:
+
+- The porting reference is `03f22a4`.
+- `emit packdata --name-lang` defaults to en_US.
+- M6 is accepted by alu's two tests that read real packdata, plus a load check and a conformance check, rather than
+  by alu's whole suite.
+- alu would like M6 pulled forward once M5 lands, because the live brain on 2.9.3 has no game data yet.
+
 **Open**
 
-- CI on GitHub: create the repository and push, then confirm the `check` job is green.
+- The Claude Code sandbox, which this project turns on, makes `.git/config` read-only. It also mounts placeholder
+  dotfiles into the working tree; `.git/info/exclude` hides them locally. Anything that writes git config, such as
+  `git remote add`, runs outside the sandbox.
 - `disableMods` lists Opis and CraftPresence. VisualProspecting stays out until M5 shows it breaks a joined client; the
   oracle removed it only for main-menu runs.
 

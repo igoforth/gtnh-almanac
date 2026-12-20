@@ -31,7 +31,7 @@ Contents: 1 Scope · 2 What the two exporters bring · 3 Pipeline stages · 4 So
 
 Both are MIT-licensed. alu is © 2026 oyaxira; gtnh-factory-flow is © 2026 Samiracle64 and © 2026 jackwrichards, and its sub-project has no licence file of its own, so it is covered by the repository root licence (inferred). Ported code keeps these notices in `NOTICE`.
 
-| Capability | alu_gtnh_aiplayer @ `be67f2f` | gtnh-calc-oracle (gtnh-factory-flow @ `e493e36`) | gtnh-almanac takes |
+| Capability | alu_gtnh_aiplayer @ `03f22a4` (fork main; the exporter, `tools/` and PACKDATA files are byte-identical to upstream `157ac18`) | gtnh-calc-oracle (gtnh-factory-flow @ `e493e36`) | gtnh-almanac takes |
 |---|---|---|---|
 | Where it runs | A client joined to a dedicated server, reading NEI | A dedicated server reading registries, plus a client icon pass at the main menu | Both, in one job: server collectors, then a client that joins that server |
 | GT recipes | Through the NEI handler cache (`GTNEIDefaultHandler.getCache()` → `mRecipe`), with eut/ticks/special/fake | `RecipeMap.ALL_RECIPE_MAPS` directly: chances, inputChance, non-consumed inputs, alternatives, fluid alternatives, catalysts with a multiblock flag, fusion startup EU, overclock variants from GT's own calculator | Oracle's direct read, plus NEI's counts and keys as a cross-check |
@@ -780,7 +780,9 @@ Version order is `(major, minor, patch, stage, n)` with stage `beta < rc < stabl
 - **Open:** read-only, with `new DatabaseSync(path, { readOnly: true })` (works on Node 24.22.2, checked 2026-12-20). Check `PRAGMA application_id = 1196707400` and a known `user_version` before querying.
 - **Persist** `kind:key` and recipe keys; they are valid across rebuilds and across releases while the recipe is unchanged. `recipe_changes` in `changes.sqlite` maps a persisted key to its successor.
 - **Read completeness** from `collectors` and `categories.truncated`. A missing domain shows as an `absent`/`partial` collector, never as silently empty tables.
-- **Packdata bridge** (M6): `almanac emit packdata <release> --out DIR` writes alu's current `brain/packdata/*` files from a release's databases. The brain switches data source with no code change, and alu's own tests become the acceptance test for the dataset.
+- **Packdata bridge** (M6): `almanac emit packdata <release> [--name-lang <lang>] --out DIR` writes alu's current `brain/packdata/*` files from a release's databases, in the shape of alu `docs/PACKDATA.en.md`. The brain switches data source with no code change. This is the first real data the live brain gets: on 2026-12-20 its 2.9.3 instance had only `guide.jsonl` (alu session, checked 2026-12-20).
+  - The format's `name` field is the brain's display language (Chinese upstream), and `en` is written only when it differs. `--name-lang` picks the language for `name`, with en_US fallback, and defaults to `en_US` until M9 brings zh_CN. Every `name` in one emitted set uses one language, because the brain joins fluids between items and recipe `fin`/`fout` by name.
+  - English-only fields the format lacks (for example `en` on handlers, structures or carving groups) may be added; the brain's loaders ignore unknown keys.
 - **First consumer, the alu brain** (work in the alu repository, M10, after the bridge): replace the `brain/src/packdata/*` loaders with SQL over §5.5 views. Recipe `ref` becomes the recipe key, which also gives the planner a stable binding instead of its recipe-signature snapshot. Fluids come from `fluids`, icons from `images.sqlite`, quests and guide from the M6 tables. English is the primary language, with `names.lang = 'zh_CN'` added when M9 lands.
 
 ## 17. Open questions
@@ -867,7 +869,12 @@ Each milestone ends with `pnpm check && pnpm typecheck && pnpm test` green local
 
 Port `make-packdata.py` `quests`, `guide` and `textures` to `packages/static`. Fill the quest, guide and `block_textures` tables. The readers can be written in parallel with M5, since they need no game.
 
-Then add `almanac emit packdata` (§16). **Done when** the packdata emitted from 2.9.3's published build passes alu's brain test suite with the brain pointed at it, and the differences from alu's own 2.9.0 export are listed in the summary.
+Then add `almanac emit packdata` (§16). **Done when**, with the packdata emitted from 2.9.3's published build as `brain/packdata`:
+- alu's two tests that read real packdata pass: `test/planner-adapter.test.ts` ("real local packdata describes and solves…") and `test/production.test.ts` ("real packdata recipes travel…"). They skip when `brain/packdata/recipes.jsonl` is absent, and alu's other packdata tests run on `make-packdata.py` fixtures, so the rest of the suite proves nothing about the dataset;
+- the brain starts, and `src/packdata/index.ts` loads every file without a warning;
+- every emitted file conforms to `docs/PACKDATA.en.md`, checked by a test in this repository;
+- one `pnpm live:testserver` pass runs on alu's isolated test instance, when one is up;
+- the summary lists the counts against the 2.9.0 counts in PACKDATA.en.md, the only baseline: alu commits no packdata.
 
 ### M7: backfill and dailies
 
