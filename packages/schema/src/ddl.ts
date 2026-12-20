@@ -61,6 +61,7 @@ CREATE TABLE choice_members (
   choice INTEGER NOT NULL REFERENCES subjects (id),
   ordinal INTEGER NOT NULL,
   member INTEGER NOT NULL REFERENCES subjects (id),
+  amount INTEGER,                                      -- the member's own amount; NULL: the slot's amount
   PRIMARY KEY (choice, ordinal)
 ) STRICT, WITHOUT ROWID;
 

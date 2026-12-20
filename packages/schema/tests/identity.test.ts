@@ -9,6 +9,7 @@ import {
 } from "../src/identity/recipe.ts";
 import {
 	choiceKey,
+	choiceMemberRef,
 	itemKey,
 	stackKey,
 	subjectRef,
@@ -71,6 +72,19 @@ describe("subject keys", () => {
 		expect(stackKey(itemKey("IC2:itemBatRE", 26), nbt)).toBe(
 			"IC2:itemBatRE@26#c290391234fd9207",
 		);
+	});
+
+	it("choice members carry their own amount only when it differs from the slot's", () => {
+		expect(choiceMemberRef("fluid:molten.tin", null)).toBe("fluid:molten.tin");
+		expect(choiceMemberRef("fluid:molten.lead", 288)).toBe(
+			"fluid:molten.lead*288",
+		);
+		expect(
+			choiceKey([
+				choiceMemberRef("fluid:molten.tin", null),
+				choiceMemberRef("fluid:molten.lead", 288),
+			]),
+		).not.toBe(choiceKey(["fluid:molten.tin", "fluid:molten.lead"]));
 	});
 
 	it("choice: h16 of the sorted member refs, whatever their order", () => {

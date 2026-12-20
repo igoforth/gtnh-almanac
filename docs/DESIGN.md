@@ -183,6 +183,7 @@ CREATE TABLE choice_members (                          -- explicit alternative l
   choice INTEGER NOT NULL REFERENCES subjects (id),
   ordinal INTEGER NOT NULL,
   member INTEGER NOT NULL REFERENCES subjects (id),
+  amount INTEGER,                                      -- the member's own amount; NULL: the slot's amount
   PRIMARY KEY (choice, ordinal)
 ) STRICT, WITHOUT ROWID;
 
@@ -324,6 +325,7 @@ All key derivation lives in `packages/schema/src/identity/`, with golden tests. 
 
 - **Item key:** `<registry>@<meta>`. `registry` is exactly `Item.itemRegistry.getNameForObject(item)`, case kept, for example `gregtech:gt.metaitem.01@11305`. `meta` is the damage value. Meta 32767 means "any meta" and appears only in `ore_members` and in choice members built from wildcard inputs, never as an `items` row.
 - **Stack key:** `<item key>#<h16>`, where `h16` is the first 16 hex characters of the sha256 of the stack's canonical NBT JSON. A stack subject references its `item`.
+- **Empty NBT.** An empty compound counts as no NBT.
 - **When NBT is identity.** A stack with NBT becomes a `stack` subject when NEI's item list shows it as its own entry (NEI already treats it as a distinct thing), or when its registry name is on the allowlist `packages/schema/data/nbt-identity.json` (seeded in M5 from the collision report, for example Forestry bees and TiC parts, unverified). Every other NBT stays data: it goes in `slots.nbt` and out of the recipe key, so display-only tags cannot split identity. The build reports items whose slots carry several distinct NBT values, as candidates for the allowlist.
 - **Canonical NBT JSON:** the exporter writes NBT as typed JSON. The root compound is a plain object mapping tag names to typed values. A typed value is a one-key object naming its type: `{"b":1}`, `{"s":1}`, `{"i":1}`, `{"l":"123"}` (decimal string), `{"f":"3fc00000"}` and `{"d":"…"}` (IEEE-754 bits in hex), `{"str":"…"}`, `{"ba":"<base64>"}`, `{"ia":[…]}`, `{"list":[…]}`, `{"c":{…}}`. The canonicalizer sorts compound keys by JavaScript string order and serializes without whitespace. The canonicalizer is the same for identity NBT and data NBT.
 
@@ -331,7 +333,7 @@ All key derivation lives in `packages/schema/src/identity/`, with golden tests. 
 
 - **Fluid key:** the Forge fluid name (`Fluid.getName()`). The exporter resolves NEI fluid display items (`NotEnoughItems:neiFluidDisplay`, GT fluid display items) to fluid names through `FluidRegistry` inside the JVM. Containers (buckets, cells) stay items.
 - **Ore key:** the ore dictionary name, exactly as registered.
-- **Choice key:** `h16` of the sha256 of the member refs (`<kind>:<key>`), sorted and joined with `\n`. A choice is an alternative list that is not an ore name: NEI permutations, GT `mOreDictAlt`, `mAltFluidInputs`. An input whose alternatives equal an ore name's members exactly, or that came from an ore-dictionary list (§12.3), becomes an `ore` slot. An exact match counts only when exactly one ore name has that member set.
+- **Choice key:** `h16` of the sha256 of the member refs (`<kind>:<key>`), sorted and joined with `\n`. A member whose own amount differs from the slot's enters as `<kind>:<key>*<amount>`, and `choice_members.amount` stores it. GT fluid alternatives are like that: 72 L solder, 144 L tin and 288 L lead are different alternatives. An alternative list matches an ore name only when no member has an amount of its own. A choice is an alternative list that is not an ore name: NEI permutations, GT `mOreDictAlt`, `mAltFluidInputs`. An input whose alternatives equal an ore name's members exactly, or that came from an ore-dictionary list (§12.3), becomes an `ore` slot. An exact match counts only when exactly one ore name has that member set.
 - **Wildcard inputs and lists of one.** A single input with meta 32767 is an alternative list over `<registry>@32767`. It becomes the `ore` slot whose members are exactly that, under the same rule, and otherwise a one-member choice. An alternative list with one distinct member is that member.
 
 ### 6.3 Categories
@@ -525,12 +527,13 @@ So a change to the normalizer, the schema or the lockfile rebuilds every release
 ### 11.1 Fetch and unpack
 
 - Sources, in order: `packs/<release>/<sha256>.zip` from the store mirror, then the upstream URL from the catalog. Downloads resume with `Range`, since the host sends `accept-ranges: bytes` (checked 2026-12-20). They stream into sha256 and are compared against the catalog. A mismatch fails with "upstream file changed" and the recorded and new hashes. The owner accepts a re-uploaded file with `almanac mirror <release> --accept-new`.
-- The local cache is `$ALMANAC_CACHE/packs/<sha256>.zip`, by default `~/.cache/gtnh-almanac`.
+- The local cache is `$ALMANAC_CACHE/packs/<sha256>.zip`, by default `~/.cache/gtnh-almanac`. Until `almanac mirror` records a hash in the catalog, `packs/urls/<h16 of the URL>` remembers which file a URL gave, so a second fetch reuses it.
+- Node's `fetch` honours an HTTP proxy only with `NODE_USE_ENV_PROXY=1`. Set it in a sandbox whose egress goes through a proxy.
 - Unpack with `yauzl` into `$ALMANAC_WORK/<release>/{server,client}` (by default `.almanac/work`). The client instance root is the directory holding `mmc-pack.json` and `patches/`. The `.minecraft` game dir is beside them (unverified for every release). The fallback is the oracle's instance-root scoring (`mods` +5, `config` +5, `scripts` +3, start script +8, forge jar +4).
 
 ### 11.2 JDK per release
 
-Use the highest LTS in {17, 21, 25} that is ≤ `maxJavaVersion` from versions.json. Every 17+ range starts at 17.
+Use the highest LTS in {17, 21, 25} that is ≤ `maxJavaVersion` from versions.json. Every 17+ range starts at 17. The harness finds `java` in `$ALMANAC_JDK_<major>`, then in `$JAVA_HOME_<major>_X64` (actions/setup-java and the runner image), and otherwise downloads the latest Temurin of that major from the Adoptium API into `$ALMANAC_CACHE/jdk/<major>`, checked against Adoptium's sha256.
 
 | `maxJavaVersion` | Releases (checked 2026-12-20) | JDK |
 |---|---|---|
@@ -607,7 +610,7 @@ Compile against Forge, plus `compileOnly` NotEnoughItems (alu pins `2.8.171-GTNH
 - Properties: `almanac.out`, `almanac.release`, `almanac.exporterTree`, `almanac.join` (client), `almanac.only` (comma-separated collector ids), `almanac.lang` (client, matching `options.txt`; `en_US` except in `--verify-locale` runs), `almanac.icons.size` (default 32), `almanac.limit.<collector>` (seconds).
 - Server: on `FMLServerStartedEvent`, write `ready`, then run the server collectors on a non-daemon worker thread and write `run.json` and `done`. Keep the server running for the client.
 - Client: the tick-driven driver (alu `ExportClient`) joins from the title screen. It waits for `NEIClientConfig.isLoaded`, `ItemList.loadFinished`, a handler count stable for ≥600 ticks, and ≥1200 ticks in the world. It runs the collectors on a worker thread and hands GL work to the client thread. It writes `run.json` and `done`, then calls `mc.shutdown()` with a 90 s watchdog.
-- Every collector runs inside `catch (Throwable)`. The status is `absent` (mod or class missing), `failed` (threw before writing a row), `partial` (wrote rows, then hit an error or a time limit; the notes say which), or `complete`. A failed collector leaves the others running.
+- Every collector runs inside `catch (Throwable)`. The status is `absent` (mod or class missing), `failed` (threw before writing a row), `partial` (hit its time limit, or wrote rows and then hit an error; the notes say which), or `complete`. A record the contract cannot hold (a fluid stack with NBT, a meta above 32767, a chance above 10000) is skipped and counted in the notes. A failure that stops one record costs only that record. A failed collector leaves the others running.
 
 ### 12.3 Server collectors
 

@@ -81,8 +81,8 @@ program
 	)
 	.option("--out <dir>", "run directory (default .almanac/runs/<release>)")
 	.option(
-		"--exporter-jar <jar>",
-		"exporter jar (default: the one in exporter/build/libs)",
+		"--exporter <path>",
+		"exporter jar, or a directory of build jars (default exporter/build/libs)",
 	)
 	.action(runExport);
 

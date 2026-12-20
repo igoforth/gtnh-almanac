@@ -192,6 +192,33 @@ describe("the fixture build", () => {
 		expect(all("SELECT 1 FROM items WHERE meta = 32767")).toEqual([]);
 	});
 
+	it("keeps each alternative's own amount when it differs from the slot's, and reads empty NBT as none", () => {
+		const [recipe] = recipesIn("gt:gt.recipe.assembler").filter(
+			(r) => r.eut === 8,
+		);
+		const [fluids, stick] = slotsOf(recipe?.key as string);
+		expect([fluids?.kind, fluids?.amount, stick?.key]).toEqual([
+			"choice",
+			72,
+			"minecraft:stick@0",
+		]);
+		expect(
+			all(
+				"SELECT m.kind, m.key, c.amount FROM choice_members c JOIN subjects s ON s.id = c.choice JOIN subjects m ON m.id = c.member WHERE s.key = ? ORDER BY c.ordinal",
+				fluids?.key as string,
+			),
+		).toEqual([
+			{ kind: "fluid", key: "molten.steel", amount: null },
+			{ kind: "fluid", key: "water", amount: 144 },
+		]);
+		expect(
+			one(
+				"SELECT nbt FROM slots WHERE recipe = (SELECT id FROM recipes WHERE key = ?) AND side = 'in' AND slot = 1",
+				recipe?.key as string,
+			),
+		).toEqual({ nbt: null });
+	});
+
 	it("keeps identity fields in extra and clamps negative EU/t", () => {
 		expect(recipesIn("gt:gt.recipe.fusionreactor").map((r) => r.extra)).toEqual(
 			['{"fusionStartupEu":160000000}'],

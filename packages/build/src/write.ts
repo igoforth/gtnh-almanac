@@ -96,10 +96,10 @@ export async function writeData(
 		for (const [, m] of byKey(members))
 			oreMember(id(subjectRef("ore", ore)), m.registry, m.meta);
 	}
-	const choiceMember = insert("INSERT INTO choice_members VALUES (?, ?, ?)");
+	const choiceMember = insert("INSERT INTO choice_members VALUES (?, ?, ?, ?)");
 	for (const [key, members] of byKey(model.choices))
 		members.forEach((m, i) =>
-			choiceMember(id(subjectRef("choice", key)), i, id(m)),
+			choiceMember(id(subjectRef("choice", key)), i, id(m.ref), m.amount),
 		);
 
 	const name = insert("INSERT INTO names VALUES (?, ?, ?, ?)");

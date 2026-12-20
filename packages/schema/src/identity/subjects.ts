@@ -29,7 +29,15 @@ export function stackKey(item: string, canonicalNbtJson: string): string {
 	return `${item}#${h16(canonicalNbtJson)}`;
 }
 
-/** `h16` of the member refs, sorted and joined with `\n` (DESIGN §6.2). */
+/**
+ * A choice member as it enters the choice key: its ref, plus `*<amount>` when the member's own amount
+ * differs from the slot's (GT fluid alternatives such as 72 L solder or 144 L tin, DESIGN §6.2).
+ */
+export function choiceMemberRef(ref: string, amount: number | null): string {
+	return amount === null ? ref : `${ref}*${amount}`;
+}
+
+/** `h16` of the member refs (`choiceMemberRef`), sorted and joined with `\n` (DESIGN §6.2). */
 export function choiceKey(memberRefs: readonly string[]): string {
 	return h16([...memberRefs].sort().join("\n"));
 }

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, rename, rm, stat } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -55,11 +55,13 @@ export async function fetchFile(
 	log: Log,
 	attempts = 5,
 ): Promise<FetchedPack> {
-	if (pack.sha256 !== null) {
-		const cached = join(packs, `${pack.sha256}${ext}`);
+	// Before `almanac mirror` records a hash, the cache remembers which file a URL gave last time.
+	const urlRecord = join(packs, "urls", createHash("sha256").update(pack.url).digest("hex").slice(0, 16));
+	const known = pack.sha256 ?? (await readFile(urlRecord, "utf8").then((t) => t.trim(), () => null));
+	if (known !== null) {
+		const cached = join(packs, `${known}${ext}`);
 		const size = await sizeOf(cached);
-		if (size !== null && (pack.size === null || size === pack.size))
-			return { url: pack.url, path: cached, sha256: pack.sha256, size };
+		if (size !== null && (pack.size === null || size === pack.size)) return { url: pack.url, path: cached, sha256: known, size };
 	}
 	await mkdir(join(packs, "partial"), { recursive: true });
 	const part = join(
@@ -86,6 +88,8 @@ export async function fetchFile(
 	const size = (await sizeOf(part)) ?? 0;
 	const path = join(packs, `${sha256}${ext}`);
 	await rename(part, path);
+	await mkdir(join(packs, "urls"), { recursive: true });
+	await writeFile(urlRecord, `${sha256}\n`);
 	if (pack.size !== null && size !== pack.size) {
 		throw new PackChangedError(
 			`upstream file changed: ${pack.url} is ${size} B, the catalog records ${pack.size} B`,

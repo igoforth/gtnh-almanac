@@ -1,5 +1,4 @@
 import {
-	canonicalNbt,
 	compareVersions,
 	gtCategoryKey,
 	neiCategoryKeys,
@@ -11,7 +10,7 @@ import {
 } from "@gtnh-almanac/schema";
 import { z } from "zod";
 import aliasData from "../data/category-aliases.json" with { type: "json" };
-import { Model } from "./model.ts";
+import { Model, nbtOf } from "./model.ts";
 import { type RawSideInput, readCollector, readSide } from "./raw.ts";
 import { expectedCollectors, REGISTRY_NEI_HANDLERS } from "./sources.ts";
 
@@ -191,11 +190,11 @@ export async function collect(rawDir: string): Promise<Collected> {
 		row.maxStack ??= entry.maxStack;
 		row.block ??= entry.block;
 		if (entry.mod !== null) row.modId = entry.mod;
-		if (s.nbt === undefined) {
+		const nbt = nbtOf(s);
+		if (nbt === null) {
 			row.inNei = true;
 			row.neiIndex ??= entry.index;
 		} else {
-			const nbt = canonicalNbt(s.nbt);
 			const stack = stackKey(key, nbt);
 			model.neiStacks.add(stack);
 			model.stack(stack, key, nbt);

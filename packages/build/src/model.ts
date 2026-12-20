@@ -2,6 +2,7 @@ import {
 	canonicalJson,
 	canonicalNbt,
 	choiceKey,
+	choiceMemberRef,
 	compareSlots,
 	compareStrings,
 	itemKey,
@@ -117,6 +118,12 @@ interface Resolved {
 	nbt: string | null;
 }
 
+/** A stack's canonical NBT; an empty compound counts as no NBT (DESIGN §6.1). */
+export const nbtOf = (s: raw.StackForm): string | null =>
+	s.nbt === undefined || Object.keys(s.nbt).length === 0
+		? null
+		: canonicalNbt(s.nbt);
+
 const minNullable = (a: string | null, b: string | null) =>
 	a === null || b === null ? null : a < b ? a : b;
 
@@ -130,7 +137,11 @@ export class Model {
 		string,
 		Map<string, { registry: string; meta: number }>
 	>();
-	readonly choices = new Map<string, string[]>();
+	/** Choice key → members in key order, each with its own amount when that differs from the slot's. */
+	readonly choices = new Map<
+		string,
+		{ ref: string; amount: number | null }[]
+	>();
 	readonly names = new Map<string, Map<string, NameRow>>();
 	readonly categories = new Map<string, CategoryRow>();
 	readonly machines = new Map<string, MachineRow[]>();
@@ -178,10 +189,17 @@ export class Model {
 		this.subject("stack", key);
 	}
 
-	choice(memberRefs: readonly string[]): string {
-		const members = [...new Set(memberRefs)].sort();
-		const key = choiceKey(members);
-		if (!this.choices.has(key)) this.choices.set(key, members);
+	choice(members: readonly { ref: string; amount: number | null }[]): string {
+		const byRef = new Map(
+			members.map((m) => [choiceMemberRef(m.ref, m.amount), m]),
+		);
+		const refs = [...byRef.keys()].sort(compareStrings);
+		const key = choiceKey(refs);
+		if (!this.choices.has(key))
+			this.choices.set(
+				key,
+				refs.map((r) => byRef.get(r) as { ref: string; amount: number | null }),
+			);
 		this.subject("choice", key);
 		return key;
 	}
@@ -221,7 +239,7 @@ export class Model {
 	 * that member or else a one-member choice. Subjects are registered only once the result is known.
 	 */
 	resolveStack(s: raw.StackForm): Resolved {
-		const nbt = s.nbt === undefined ? null : canonicalNbt(s.nbt);
+		const nbt = nbtOf(s);
 		if (s.m === WILDCARD_META) {
 			const wildcard = itemKey(s.r, s.m);
 			const ore = this.oreFor([wildcard]);
@@ -229,7 +247,7 @@ export class Model {
 			this.item(s.r, s.m);
 			return {
 				kind: "choice",
-				key: this.choice([subjectRef("item", wildcard)]),
+				key: this.choice([{ ref: subjectRef("item", wildcard), amount: null }]),
 				amount: s.n,
 				nbt,
 			};
@@ -252,26 +270,35 @@ export class Model {
 	private member(m: raw.StackForm | raw.FluidForm): {
 		kind: SubjectKind;
 		key: string;
+		amount: number;
 		register: () => void;
 	} {
 		if ("f" in m)
 			return {
 				kind: "fluid",
 				key: m.f,
+				amount: m.l,
 				register: () => this.subject("fluid", m.f),
 			};
 		const item = itemKey(m.r, m.m);
-		if (m.m !== WILDCARD_META && m.nbt !== undefined) {
-			const nbt = canonicalNbt(m.nbt);
+		const nbt = m.m === WILDCARD_META ? null : nbtOf(m);
+		if (nbt !== null) {
 			const key = stackKey(item, nbt);
-			if (this.nbtIsIdentity(m.r, key))
+			if (this.nbtIsIdentity(m.r, key)) {
 				return {
 					kind: "stack",
 					key,
+					amount: m.n,
 					register: () => this.stack(key, this.item(m.r, m.m), nbt),
 				};
+			}
 		}
-		return { kind: "item", key: item, register: () => this.item(m.r, m.m) };
+		return {
+			kind: "item",
+			key: item,
+			amount: m.n,
+			register: () => this.item(m.r, m.m),
+		};
 	}
 
 	resolve(ingredient: raw.Ingredient): Resolved {
@@ -294,11 +321,17 @@ export class Model {
 				nbt: null,
 			};
 		}
+		const n = ingredient.n;
+		const candidates = ingredient.any.map((m) => {
+			const member = this.member(m);
+			return { ...member, own: member.amount === n ? null : member.amount };
+		});
 		const members = [
 			...new Map(
-				ingredient.any
-					.map((m) => this.member(m))
-					.map((m) => [subjectRef(m.kind, m.key), m]),
+				candidates.map((m) => [
+					choiceMemberRef(subjectRef(m.kind, m.key), m.own),
+					m,
+				]),
 			).values(),
 		];
 		const only = members.length === 1 ? members[0] : undefined;
@@ -307,20 +340,21 @@ export class Model {
 			return {
 				kind: only.kind,
 				key: only.key,
-				amount: ingredient.n,
+				amount: only.own ?? n,
 				nbt: null,
 			};
 		}
-		if (members.every((m) => m.kind === "item")) {
+		if (members.every((m) => m.kind === "item" && m.own === null)) {
 			const ore = this.oreFor(members.map((m) => m.key));
-			if (ore !== null)
-				return { kind: "ore", key: ore, amount: ingredient.n, nbt: null };
+			if (ore !== null) return { kind: "ore", key: ore, amount: n, nbt: null };
 		}
 		for (const m of members) m.register();
 		return {
 			kind: "choice",
-			key: this.choice(members.map((m) => subjectRef(m.kind, m.key))),
-			amount: ingredient.n,
+			key: this.choice(
+				members.map((m) => ({ ref: subjectRef(m.kind, m.key), amount: m.own })),
+			),
+			amount: n,
 			nbt: null,
 		};
 	}

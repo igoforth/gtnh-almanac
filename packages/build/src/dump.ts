@@ -43,7 +43,7 @@ export const DUMP_TABLES: readonly { table: string; sql: string }[] = [
 	},
 	{
 		table: "choice_members",
-		sql: `SELECT ${ref("s")} AS choice, c.ordinal, ${ref("m")} AS member
+		sql: `SELECT ${ref("s")} AS choice, c.ordinal, ${ref("m")} AS member, c.amount
       FROM choice_members c JOIN subjects s ON s.id = c.choice JOIN subjects m ON m.id = c.member ORDER BY s.key, c.ordinal`,
 	},
 	{
