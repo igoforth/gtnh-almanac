@@ -78,13 +78,11 @@ describe("changes between releases", () => {
 		const before = await tempDir("before");
 		await buildRelease({ rawDir: FIXTURE_RAW, outDir: before });
 		const edited = await copyFixture((file, lines) =>
-			file === "server/smelting.jsonl"
-				? lines
-				: file === "server/gregtech-maps.jsonl"
-					? lines.map((l) =>
-							l.replace('"eut":4096,"ticks":32', '"eut":4096,"ticks":64'),
-						)
-					: lines,
+			file === "server/gregtech-maps.jsonl"
+				? lines.map((l) =>
+						l.replace('"eut":4096,"ticks":32', '"eut":4096,"ticks":64'),
+					)
+				: lines,
 		);
 		const after = await tempDir("after");
 		await buildRelease({ rawDir: edited, outDir: after });

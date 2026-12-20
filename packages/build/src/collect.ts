@@ -6,6 +6,7 @@ import {
 	parseVersion,
 	type raw,
 	stackKey,
+	subjectRef,
 	WILDCARD_META,
 } from "@gtnh-almanac/schema";
 import { z } from "zod";
@@ -220,9 +221,14 @@ export async function collect(rawDir: string): Promise<Collected> {
 				dataNbtNames++;
 				continue;
 			}
-			model.addName(`${r.kind}:${r.key}`, lang, n.name);
+			model.addName(subjectRef(r.kind, r.key), lang, n.name);
 			const row = r.kind === "item" ? model.items.get(r.key) : undefined;
-			if (row !== undefined) row.unlocalized ??= n.unlocalized;
+			// The smallest key wins, so the result does not depend on record order.
+			if (
+				row !== undefined &&
+				(row.unlocalized === null || n.unlocalized < row.unlocalized)
+			)
+				row.unlocalized = n.unlocalized;
 		}
 		if (dataNbtNames > 0)
 			out.notes.push(
@@ -255,7 +261,7 @@ export async function collect(rawDir: string): Promise<Collected> {
 		model.category(key, registryCategory(r.id, "gregtech", "gregtech"));
 		for (const m of r.machines) {
 			const s = model.resolveStack({ ...m.stack, n: 1 });
-			model.addMachine(key, `${s.kind}:${s.key}`, m.multiblock);
+			model.addMachine(key, subjectRef(s.kind, s.key), m.multiblock);
 		}
 	}
 	for (const r of gt) {
@@ -348,7 +354,7 @@ export async function collect(rawDir: string): Promise<Collected> {
 		pageCategory.set(p.index, key);
 		for (const m of p.machines) {
 			const s = model.resolveStack({ ...m, n: 1 });
-			model.addMachine(key, `${s.kind}:${s.key}`, false);
+			model.addMachine(key, subjectRef(s.kind, s.key), false);
 		}
 	});
 	const gridPages = new Set(own.filter((p) => p.grid).map((p) => p.index));
@@ -361,20 +367,20 @@ export async function collect(rawDir: string): Promise<Collected> {
 			else out.crossCheck[family] = (out.crossCheck[family] ?? 0) + 1;
 			continue;
 		}
-		let inputs = model.sortedSlots("in", r.in);
-		if (gridPages.has(r.page)) {
-			const placed = r.in.flatMap((s) =>
-				s !== null && s.grid !== undefined ? [model.slot("in", s.grid, s)] : [],
-			);
-			inputs = [
-				...placed,
-				...model.sortedSlots(
-					"in",
-					r.in.map((s) => (s?.grid === undefined ? s : null)),
-					9,
-				),
-			];
-		}
+		const inputs = gridPages.has(r.page)
+			? [
+					...r.in.flatMap((s) =>
+						s !== null && s.grid !== undefined
+							? [model.slot("in", s.grid, s)]
+							: [],
+					),
+					...model.sortedSlots(
+						"in",
+						r.in.map((s) => (s?.grid === undefined ? s : null)),
+						9,
+					),
+				]
+			: model.sortedSlots("in", r.in);
 		model.addRecipe(
 			{
 				category,

@@ -1,5 +1,6 @@
 import {
 	channelOf,
+	compareStrings,
 	compareVersions,
 	lineOf,
 	parseVersion,
@@ -209,7 +210,7 @@ export function compareReleases(
 	if (va !== null && vb !== null) return compareVersions(va, vb);
 	if (va !== null) return -1;
 	if (vb !== null) return 1;
-	return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+	return compareStrings(a.id, b.id);
 }
 
 function readUpstream(upstream: unknown): Source[] {

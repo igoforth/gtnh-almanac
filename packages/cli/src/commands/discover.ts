@@ -1,6 +1,7 @@
 import {
 	discover,
 	loadUpstream,
+	RELEASES_FILE,
 	readCatalog,
 	readOverrides,
 	STATUSES,
@@ -47,7 +48,7 @@ export async function runDiscover({
 	}
 	console.log(
 		written
-			? `wrote ${catalogDir}/releases.json`
-			: `${catalogDir}/releases.json unchanged`,
+			? `wrote ${catalogDir}/${RELEASES_FILE}`
+			: `${catalogDir}/${RELEASES_FILE} unchanged`,
 	);
 }

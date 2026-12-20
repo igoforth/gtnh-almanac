@@ -4,6 +4,7 @@ import { zstdCompressSync, zstdDecompressSync } from "node:zlib";
 import {
 	CHANGES_DDL,
 	canonicalJson,
+	compareStrings,
 	familyKey,
 	type SlotSide,
 	type SubjectKind,
@@ -69,7 +70,7 @@ export function collectKeys(db: DatabaseSync): BuildKeys {
 export function serializeKeys(keys: BuildKeys): Buffer {
 	const lines = [
 		...[...keys.recipes]
-			.sort((a, b) => (a.key < b.key ? -1 : 1))
+			.sort((a, b) => compareStrings(a.key, b.key))
 			.map((r) => canonicalJson(["recipe", r.key, r.category, r.family])),
 		...[...keys.items].sort().map((k) => canonicalJson(["item", k])),
 	];
@@ -173,7 +174,7 @@ export function computeChanges(
 	}
 	const order = (r: RecipeChange) =>
 		`${r.category}\u0000${r.change}\u0000${r.key ?? ""}\u0000${r.previousKey ?? ""}`;
-	recipes.sort((a, b) => (order(a) < order(b) ? -1 : 1));
+	recipes.sort((a, b) => compareStrings(order(a), order(b)));
 
 	const itemsBefore = new Set(previous.items);
 	const itemsAfter = new Set(current.items);
@@ -184,7 +185,7 @@ export function computeChanges(
 		...previous.items
 			.filter((k) => !itemsAfter.has(k))
 			.map((item) => ({ change: "removed" as const, item })),
-	].sort((a, b) => (a.item < b.item ? -1 : 1));
+	].sort((a, b) => compareStrings(a.item, b.item));
 	return { recipes, items };
 }
 
@@ -198,7 +199,9 @@ export async function writeChanges(
 	db.exec(CHANGES_DDL);
 	db.exec("BEGIN");
 	const d = db.prepare("INSERT INTO dataset VALUES (?, ?)");
-	for (const [key, value] of [...dataset].sort(([a], [b]) => (a < b ? -1 : 1)))
+	for (const [key, value] of [...dataset].sort(([a], [b]) =>
+		compareStrings(a, b),
+	))
 		d.run(key, value);
 	const r = db.prepare("INSERT INTO recipe_changes VALUES (?, ?, ?, ?)");
 	for (const c of changes.recipes)

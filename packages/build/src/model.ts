@@ -3,13 +3,13 @@ import {
 	canonicalNbt,
 	choiceKey,
 	compareSlots,
-	h16,
+	compareStrings,
 	itemKey,
 	type Json,
 	type KeySlot,
 	NBT_IDENTITY_REGISTRIES,
 	type raw,
-	recipeContent,
+	recipeIdentity,
 	type SlotSide,
 	type SubjectKind,
 	stackKey,
@@ -63,7 +63,6 @@ export interface SlotRow extends KeySlot {
 }
 
 export interface RecipeRow {
-	key: string;
 	content: string;
 	category: string;
 	eut: number | null;
@@ -174,9 +173,9 @@ export class Model {
 		return key;
 	}
 
-	stack(key: string, item: string, nbt: string): string {
+	stack(key: string, item: string, nbt: string): void {
 		if (!this.stacks.has(key)) this.stacks.set(key, { item, nbt });
-		return this.subject("stack", key);
+		this.subject("stack", key);
 	}
 
 	choice(memberRefs: readonly string[]): string {
@@ -212,16 +211,25 @@ export class Model {
 		return ores?.length === 1 ? (ores[0] ?? null) : null;
 	}
 
-	/** A stack as a subject: an item, an NBT-identity stack, or a one-member choice for a wildcard input. */
+	/** Whether a stack's NBT is identity: NEI lists the stack as its own entry, or its registry is on the allowlist. */
+	private nbtIsIdentity(registry: string, stack: string): boolean {
+		return this.neiStacks.has(stack) || NBT_IDENTITY_REGISTRIES.has(registry);
+	}
+
+	/**
+	 * A stack as a subject: an item, an NBT-identity stack, or, for a wildcard input, the ore with exactly
+	 * that member or else a one-member choice. Subjects are registered only once the result is known.
+	 */
 	resolveStack(s: raw.StackForm): Resolved {
 		const nbt = s.nbt === undefined ? null : canonicalNbt(s.nbt);
 		if (s.m === WILDCARD_META) {
-			const item = this.item(s.r, s.m);
-			const ore = this.oreFor([item]);
+			const wildcard = itemKey(s.r, s.m);
+			const ore = this.oreFor([wildcard]);
 			if (ore !== null) return { kind: "ore", key: ore, amount: s.n, nbt };
+			this.item(s.r, s.m);
 			return {
 				kind: "choice",
-				key: this.choice([subjectRef("item", item)]),
+				key: this.choice([subjectRef("item", wildcard)]),
 				amount: s.n,
 				nbt,
 			};
@@ -230,7 +238,7 @@ export class Model {
 		if (nbt === null)
 			return { kind: "item", key: item, amount: s.n, nbt: null };
 		const key = stackKey(item, nbt);
-		if (this.neiStacks.has(key) || NBT_IDENTITY_REGISTRIES.has(s.r)) {
+		if (this.nbtIsIdentity(s.r, key)) {
 			this.stack(key, item, nbt);
 			return { kind: "stack", key, amount: s.n, nbt: null };
 		}
@@ -240,13 +248,30 @@ export class Model {
 		return { kind: "item", key: item, amount: s.n, nbt };
 	}
 
-	/** A member of an alternative list as a subject ref; a wildcard member stays `item:<registry>@32767`. */
-	private memberRef(member: raw.StackForm | raw.FluidForm): string {
-		if ("f" in member) return this.subject("fluid", member.f);
-		if (member.m === WILDCARD_META)
-			return this.subject("item", this.item(member.r, member.m));
-		const r = this.resolveStack({ ...member, n: 1 });
-		return subjectRef(r.kind, r.key);
+	/** A member of an alternative list: its subject, computed without registering it. A wildcard member stays `<registry>@32767`. */
+	private member(m: raw.StackForm | raw.FluidForm): {
+		kind: SubjectKind;
+		key: string;
+		register: () => void;
+	} {
+		if ("f" in m)
+			return {
+				kind: "fluid",
+				key: m.f,
+				register: () => this.subject("fluid", m.f),
+			};
+		const item = itemKey(m.r, m.m);
+		if (m.m !== WILDCARD_META && m.nbt !== undefined) {
+			const nbt = canonicalNbt(m.nbt);
+			const key = stackKey(item, nbt);
+			if (this.nbtIsIdentity(m.r, key))
+				return {
+					kind: "stack",
+					key,
+					register: () => this.stack(key, this.item(m.r, m.m), nbt),
+				};
+		}
+		return { kind: "item", key: item, register: () => this.item(m.r, m.m) };
 	}
 
 	resolve(ingredient: raw.Ingredient): Resolved {
@@ -269,28 +294,32 @@ export class Model {
 				nbt: null,
 			};
 		}
-		const refs = [
-			...new Set(ingredient.any.map((m) => this.memberRef(m))),
-		].sort();
-		const only = refs.length === 1 ? refs[0] : undefined;
+		const members = [
+			...new Map(
+				ingredient.any
+					.map((m) => this.member(m))
+					.map((m) => [subjectRef(m.kind, m.key), m]),
+			).values(),
+		];
+		const only = members.length === 1 ? members[0] : undefined;
 		if (only !== undefined) {
-			const subject = this.subjects.get(only);
-			if (subject !== undefined)
-				return {
-					kind: subject.kind,
-					key: subject.key,
-					amount: ingredient.n,
-					nbt: null,
-				};
+			only.register();
+			return {
+				kind: only.kind,
+				key: only.key,
+				amount: ingredient.n,
+				nbt: null,
+			};
 		}
-		if (refs.every((r) => r.startsWith("item:"))) {
-			const ore = this.oreFor(refs.map((r) => r.slice(5)));
+		if (members.every((m) => m.kind === "item")) {
+			const ore = this.oreFor(members.map((m) => m.key));
 			if (ore !== null)
 				return { kind: "ore", key: ore, amount: ingredient.n, nbt: null };
 		}
+		for (const m of members) m.register();
 		return {
 			kind: "choice",
-			key: this.choice(refs),
+			key: this.choice(members.map((m) => subjectRef(m.kind, m.key))),
 			amount: ingredient.n,
 			nbt: null,
 		};
@@ -328,16 +357,12 @@ export class Model {
 		);
 		rows.sort(
 			(a, b) =>
-				(a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0) ||
-				(a.key < b.key ? -1 : a.key > b.key ? 1 : 0) ||
+				compareStrings(a.kind, b.kind) ||
+				compareStrings(a.key, b.key) ||
 				a.amount - b.amount ||
 				Number(a.consumed) - Number(b.consumed) ||
 				(a.chance ?? -1) - (b.chance ?? -1) ||
-				((a.nbt ?? "") < (b.nbt ?? "")
-					? -1
-					: (a.nbt ?? "") > (b.nbt ?? "")
-						? 1
-						: 0),
+				compareStrings(a.nbt ?? "", b.nbt ?? ""),
 		);
 		return rows.map((row, i) => ({ ...row, slot: first + i }));
 	}
@@ -348,10 +373,7 @@ export class Model {
 		const existing = this.categories.get(key);
 		if (existing === undefined) {
 			this.categories.set(key, row);
-		} else if (
-			existing.native !== row.native ||
-			existing.source !== row.source
-		) {
+		} else if (existing.native !== row.native) {
 			this.collisions.categories.push(
 				`${key}: ${existing.native} and ${row.native}`,
 			);
@@ -381,7 +403,7 @@ export class Model {
 				? null
 				: fields.extra;
 		const ordered = [...slots].sort(compareSlots);
-		const content = recipeContent({
+		const { content, key } = recipeIdentity({
 			category: fields.category,
 			width: fields.width ?? null,
 			height: fields.height ?? null,
@@ -391,9 +413,7 @@ export class Model {
 			extra,
 			slots: ordered,
 		});
-		const key = h16(content);
 		const row: RecipeRow = {
-			key,
 			content,
 			category: fields.category,
 			eut,

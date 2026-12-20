@@ -7,7 +7,6 @@ export type Status = (typeof STATUSES)[number];
 
 /** One entry of `https://www.gtnewhorizons.com/versions.json`; only the fields the catalog reads. */
 export const UpstreamEntry = z.object({
-	title: z.string(),
 	releaseDate: z.string().regex(/^\d{4}\/\d{2}\/\d{2}$/, "expected YYYY/MM/DD"),
 	maxJavaVersion: z.int().min(17, "packs are taken only as Java 17+ zips"),
 	server: z.object({ java17_2XUrl: z.url() }),
@@ -82,7 +81,7 @@ export const Release = z.strictObject({
 	channel: z.enum(["stable", "beta"]).nullable(),
 	line: z.string().nullable(),
 	date: z.iso.date(),
-	maxJava: z.int(),
+	maxJava: z.int().min(17),
 	jdk: z.literal(LTS_JDKS),
 	status: z.enum(STATUSES),
 	/** Set for every status other than `active`. */

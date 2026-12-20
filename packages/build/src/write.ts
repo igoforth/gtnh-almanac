@@ -1,6 +1,12 @@
 import { rm } from "node:fs/promises";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { canonicalJson, DATA_DDL, DATA_DDL_LATE } from "@gtnh-almanac/schema";
+import {
+	canonicalJson,
+	compareStrings,
+	DATA_DDL,
+	DATA_DDL_LATE,
+	subjectRef,
+} from "@gtnh-almanac/schema";
 import { contentHash } from "./dump.ts";
 import type { Model } from "./model.ts";
 
@@ -8,7 +14,7 @@ const bit = (value: boolean) => (value ? 1 : 0);
 const bitOrNull = (value: boolean | null) =>
 	value === null ? null : bit(value);
 const byKey = <T>(map: ReadonlyMap<string, T>) =>
-	[...map.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+	[...map.entries()].sort(([a], [b]) => compareStrings(a, b));
 
 export interface WriteResult {
 	contentHash: string;
@@ -30,16 +36,8 @@ export async function writeData(
 	db.exec(DATA_DDL);
 
 	const ids = new Map<string, number>();
-	const subjects = [...model.subjects.values()].sort((a, b) =>
-		a.kind < b.kind
-			? -1
-			: a.kind > b.kind
-				? 1
-				: a.key < b.key
-					? -1
-					: a.key > b.key
-						? 1
-						: 0,
+	const subjects = [...model.subjects.values()].sort(
+		(a, b) => compareStrings(a.kind, b.kind) || compareStrings(a.key, b.key),
 	);
 	const id = (ref: string) => {
 		const value = ids.get(ref);
@@ -56,14 +54,14 @@ export async function writeData(
 		"INSERT INTO subjects (id, kind, key) VALUES (?, ?, ?)",
 	);
 	subjects.forEach((s, i) => {
-		ids.set(`${s.kind}:${s.key}`, i + 1);
+		ids.set(subjectRef(s.kind, s.key), i + 1);
 		subject(i + 1, s.kind, s.key);
 	});
 
 	const item = insert("INSERT INTO items VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
 	for (const [key, r] of byKey(model.items)) {
 		item(
-			id(`item:${key}`),
+			id(subjectRef("item", key)),
 			r.registry,
 			r.meta,
 			r.modId,
@@ -76,12 +74,12 @@ export async function writeData(
 	}
 	const stack = insert("INSERT INTO stacks VALUES (?, ?, ?)");
 	for (const [key, s] of byKey(model.stacks))
-		stack(id(`stack:${key}`), id(`item:${s.item}`), s.nbt);
+		stack(id(subjectRef("stack", key)), id(subjectRef("item", s.item)), s.nbt);
 
 	const fluid = insert("INSERT INTO fluids VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
 	for (const [key, f] of byKey(model.fluids)) {
 		fluid(
-			id(`fluid:${key}`),
+			id(subjectRef("fluid", key)),
 			f.modId,
 			f.temperature,
 			f.density,
@@ -96,11 +94,13 @@ export async function writeData(
 	const oreMember = insert("INSERT INTO ore_members VALUES (?, ?, ?)");
 	for (const [ore, members] of byKey(model.oreMembers)) {
 		for (const [, m] of byKey(members))
-			oreMember(id(`ore:${ore}`), m.registry, m.meta);
+			oreMember(id(subjectRef("ore", ore)), m.registry, m.meta);
 	}
 	const choiceMember = insert("INSERT INTO choice_members VALUES (?, ?, ?)");
 	for (const [key, members] of byKey(model.choices))
-		members.forEach((m, i) => choiceMember(id(`choice:${key}`), i, id(m)));
+		members.forEach((m, i) =>
+			choiceMember(id(subjectRef("choice", key)), i, id(m)),
+		);
 
 	const name = insert("INSERT INTO names VALUES (?, ?, ?, ?)");
 	const searchRows: [string, string, string, string][] = [];
@@ -120,7 +120,7 @@ export async function writeData(
 	);
 	for (const [key, c] of byKey(model.categories)) {
 		category(
-			id(`category:${key}`),
+			id(subjectRef("category", key)),
 			c.native,
 			c.source,
 			c.family,
@@ -135,7 +135,12 @@ export async function writeData(
 	const machine = insert("INSERT INTO category_machines VALUES (?, ?, ?, ?)");
 	for (const [key, list] of byKey(model.machines)) {
 		for (const m of list)
-			machine(id(`category:${key}`), id(m.ref), m.ordinal, bit(m.multiblock));
+			machine(
+				id(subjectRef("category", key)),
+				id(m.ref),
+				m.ordinal,
+				bit(m.multiblock),
+			);
 	}
 
 	const recipe = insert(
@@ -146,7 +151,7 @@ export async function writeData(
 		recipe(
 			i + 1,
 			key,
-			id(`category:${r.category}`),
+			id(subjectRef("category", r.category)),
 			r.eut,
 			r.ticks,
 			r.special,
@@ -162,7 +167,7 @@ export async function writeData(
 				i + 1,
 				s.side,
 				s.slot,
-				id(`${s.kind}:${s.key}`),
+				id(subjectRef(s.kind, s.key)),
 				s.amount,
 				bit(s.consumed),
 				s.chance,
@@ -174,16 +179,10 @@ export async function writeData(
 	for (const [key, m] of byKey(model.mods))
 		mod(key, m.name, m.version, bit(m.onServer), bit(m.onClient));
 	const collector = insert("INSERT INTO collectors VALUES (?, ?, ?, ?, ?, ?)");
-	const collectors = [...model.collectors].sort((a, b) =>
-		a.side < b.side
-			? -1
-			: a.side > b.side
-				? 1
-				: a.collector < b.collector
-					? -1
-					: a.collector > b.collector
-						? 1
-						: 0,
+	const collectors = [...model.collectors].sort(
+		(a, b) =>
+			compareStrings(a.side, b.side) ||
+			compareStrings(a.collector, b.collector),
 	);
 	for (const c of collectors)
 		collector(

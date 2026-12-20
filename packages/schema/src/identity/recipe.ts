@@ -27,14 +27,14 @@ export interface RecipeContent {
 	slots: readonly KeySlot[];
 }
 
-const SIDE_ORDER: Record<SlotSide, number> = { in: 0, out: 1, other: 2 };
-
 /** Stored slot order: side `in`, `out`, `other`, then slot number. */
 export function compareSlots(
 	a: Pick<KeySlot, "side" | "slot">,
 	b: Pick<KeySlot, "side" | "slot">,
 ): number {
-	return SIDE_ORDER[a.side] - SIDE_ORDER[b.side] || a.slot - b.slot;
+	return (
+		SLOT_SIDES.indexOf(a.side) - SLOT_SIDES.indexOf(b.side) || a.slot - b.slot
+	);
 }
 
 /** The canonical content of a recipe; equal text means an exact duplicate. */
@@ -65,7 +65,16 @@ export function recipeContent(recipe: RecipeContent): string {
 
 /** `h16` of the canonical content (DESIGN §6.4). */
 export function recipeKey(recipe: RecipeContent): string {
-	return h16(recipeContent(recipe));
+	return recipeIdentity(recipe).key;
+}
+
+/** The canonical content and its key together; equal content means an exact duplicate. */
+export function recipeIdentity(recipe: RecipeContent): {
+	content: string;
+	key: string;
+} {
+	const content = recipeContent(recipe);
+	return { content, key: h16(content) };
 }
 
 /**

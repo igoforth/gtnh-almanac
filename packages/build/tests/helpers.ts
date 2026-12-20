@@ -25,13 +25,12 @@ export function shuffle<T>(items: readonly T[], seed: number): T[] {
 	return out;
 }
 
-/** Copies the fixture raw dir; `edit` rewrites the lines of `<side>/<file>.jsonl` files. */
+/** A copy of the fixture raw dir with the lines of each `<side>/<file>.jsonl` rewritten by `edit`. */
 export async function copyFixture(
-	edit?: (file: string, lines: string[]) => string[],
+	edit: (file: string, lines: string[]) => string[],
 ): Promise<string> {
 	const dir = await tempDir("raw");
 	await cp(FIXTURE_RAW, dir, { recursive: true });
-	if (edit === undefined) return dir;
 	for (const side of ["server", "client"]) {
 		for (const name of await readdir(join(dir, side))) {
 			if (!name.endsWith(".jsonl")) continue;

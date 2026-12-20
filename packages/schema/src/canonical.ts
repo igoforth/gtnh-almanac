@@ -22,6 +22,10 @@ export function canonicalJson(value: Json): string {
 	return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k] as Json)}`).join(",")}}`;
 }
 
+/** String order by UTF-16 code unit, the order every sorted key list in the dataset uses. */
+export const compareStrings = (a: string, b: string): number =>
+	a < b ? -1 : a > b ? 1 : 0;
+
 export function sha256Hex(text: string): string {
 	return createHash("sha256").update(text, "utf8").digest("hex");
 }
