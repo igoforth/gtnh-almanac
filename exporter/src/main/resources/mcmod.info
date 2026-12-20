@@ -1,0 +1,23 @@
+{
+	"modListVersion": 2,
+	"modList": [
+		{
+			"modid": "${modId}",
+			"name": "${modName}",
+			"description": "Exports static game data for gtnh-almanac. Inert unless -Dalmanac.out is set.",
+			"version": "${modVersion}",
+			"mcversion": "${minecraftVersion}",
+			"url": "https://github.com/igoforth/gtnh-almanac",
+			"updateUrl": "",
+			"authorList": ["igoforth"],
+			"credits": "Ports code from alu_gtnh_aiplayer (oyaxira) and gtnh-factory-flow (Samiracle64, jackwrichards), both MIT.",
+			"logoFile": "",
+			"screenshots": [],
+			"parent": "",
+			"requiredMods": [],
+			"dependencies": [],
+			"dependants": [],
+			"useDependencyInformation": false
+		}
+	]
+}
