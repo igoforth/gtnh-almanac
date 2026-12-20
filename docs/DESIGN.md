@@ -576,6 +576,8 @@ Packs use only the Java 17+ zips. The exporter builds with JDK 25 to Java 8 byte
 
 ### 11.6 Runner budget (unverified until M3/M5 measure it)
 
+- **Measured locally for 2.9.3, server side (M3, 2026-12-20, Ryzen 7 5800X, Temurin 25.0.5.1, 5 GB heap):** `ready` after 34–60 s, server collectors 2 s, peak RSS 2.95–3.58 GiB, the whole `almanac export` 217–243 s including the build. Output: 296 mods, 1,474 fluids, 56,334 ore names, 186,987 GT records, 57,924 crafting and 9,676 smelting recipes. That built 250,262 recipes in 168 categories and 54,197 items.
+
 - 4 vCPU and 16 GB: a 5 GB server heap plus a 7 GB client heap is planned. For reference, the oracle exported with a 6 GB heap and alu's client used 8 GB; upstream's smoke test (boot only) runs a 2 GB server and a 3.4–4.4 GB client on the same runner type. If peak RSS leaves no headroom, the order of fallbacks is: a 4 GB server, then singleplayer (Q1).
 - Disk (unverified): about 1.3 GB of zips, about 3 GB unpacked, about 0.3 GB of Mojang files, and 0.5–1 GB of raw input and databases per release, against about 19 GB free. Delete `/usr/local/lib/android` (about 10 GB) when the free space falls under 10 GB.
 - Time: alu's docs give about ten minutes for an export on the maintainer's machine, which has a GPU (alu `brain/README.en.md`); its script docstring says about a quarter of an hour. llvmpipe and a cold start make an estimate of 60–120 minutes per release (unverified).
@@ -619,7 +621,7 @@ Compile against Forge, plus `compileOnly` NotEnoughItems (alu pins `2.8.171-GTNH
 | `mods` | `Loader.instance().getModList()` with versions | M3 |
 | `fluids` | `FluidRegistry` | M3 |
 | `oredict` | `OreDictionary.getOreNames/getOres` | M3 |
-| `gregtech-maps` | `RecipeMap.ALL_RECIPE_MAPS`, `GTRecipe` fields, catalysts from `GregTechAPI.METATILEENTITIES` (era adapters, §12.6) | M3 |
+| `gregtech-maps` | `RecipeMap.ALL_RECIPE_MAPS`, `GTRecipe` fields, catalysts from `GregTechAPI.METATILEENTITIES` (era adapters, §12.6). Every recipe metadata entry goes into `extra` under GT's own identifier: ints, bools, strings and enum names as they are; items as `<registry>@<meta>` (plus `+nbt`); `Materials` as `mName`; floats and doubles as `toHexString`, which every JDK spells the same; fluids as `<name>*<amount>`. Arrays and data objects are skipped and counted. A non-item `mSpecialItems` keeps the recipe, stays out of `in`, and is recorded as `extra.special_class`. A slot the contract cannot hold becomes `null`, with a note naming the map and the reason. Catalyst deprecation is read from class bytes, because GT's `isDeprecated()` builds client-only tooltips | M3 |
 | `crafting` | `CraftingManager` (shaped, shapeless, ore variants; width and height through MCP+SRG names; ore inputs resolved to names by list identity with `OreDictionary.getOres(name)`, then by an exact member match (unverified technique)) | M3 |
 | `smelting` | `FurnaceRecipes.smelting()` | M3 |
 | `chisel` | `CarvingUtils` | M5 |
@@ -820,7 +822,7 @@ Each has a working default. The milestone named settles it with a measurement.
 | Q12 | A derived `history.sqlite` (key → first/last release) | Not built | After M7 |
 | Q13 | Does upstream's prism-bootstrap + HeadlessNH stack carry our jar, properties and join? | Try it first (§11.4 step 0); own launcher as fallback | M5 spike |
 | Q14 | Does the oracle's AE2FC NEI stub shim apply to any release? | Apply only when a mod references `com/glodblock/github/nei/object/IRecipeExtractor` and no jar provides it | M5/M7 |
-| Q15 | Does `level-type=FLAT` shorten GTNH server boot? | Yes (unverified) | M3 |
+| Q15 | Does `level-type=FLAT` shorten GTNH server boot? | Settled 2026-12-20: with FLAT and a fresh world, 2.9.3 reaches `ready` in 34–60 s locally (Ryzen 7 5800X; 60 s cold, 34–36 s warm); not compared against a default world | M3 |
 
 ## 18. Build order
 

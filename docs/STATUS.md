@@ -4,7 +4,53 @@
 |---|---|---|
 | M1 scaffold and catalog | complete | `ci` green on GitHub (`igoforth/gtnh-almanac`, run 50686216892, 26 s). |
 | M2 schema, identity, builder on fixtures | complete | `check` and `compat` green on GitHub (run 50688249567). |
-| M3 harness and server export of 2.9.3 | next | DESIGN §18 M3: first game launch. |
+| M3 harness and server export of 2.9.3 | done locally | Every M3 collector `complete` on 2.9.3; the GitHub dispatch run is still to do. |
+
+## M3: harness and server export of 2.9.3 (2026-12-20)
+
+**Landed**
+
+- `packages/harness`:
+  - resumable, sha256-checked fetch, with a URL → sha256 record until `mirror` exists;
+  - yauzl unpack;
+  - Temurin lookup in env, then setup-java, then a download from Adoptium;
+  - `shape/`: `server.properties`, JVM flags, disabled mods;
+  - server launch from the pack's own `startserver-java9.sh`;
+  - supervision: phase limits, fail-fast patterns, process-group kill, one restart, peak RSS.
+- `almanac fetch` and `almanac export`. In M3, `export` runs fetch → server → build into `.almanac/runs/<release>` and
+  fails on an incomplete collector or an unsound build.
+- `exporter/`: the Forge mod with lifecycle, sink, typed NBT and reflection, plus the six M3 server collectors. GT goes
+  through the rework-era adapter compiled against GT 5.09.54.279. 47 JUnit tests.
+- `export.yml` (dispatch only) and the `exporter` CI job.
+
+**Measurements (local, 2.9.3)** are recorded in DESIGN §11.6 and Q15:
+
+| | |
+|---|---|
+| boot to `ready` | 34–60 s |
+| server collectors | 2 s |
+| peak RSS | 2.95–3.58 GiB |
+| whole run | about 220 s |
+| recipes | 250,262 in 168 categories |
+| items | 54,197 |
+
+All six collectors are `complete`, and the build has no invalid rows, collisions or integrity problems.
+
+**Found on real data, and handled**
+
+- **GT's `isDeprecated()` builds client-only tooltips on a server.** Deprecation is now read from class bytes.
+- **2.9.3 registers an empty ore name.** Raw input carries it; the builder leaves it out with a note.
+- **2,644 GT recipes carry a data object in `mSpecialItems`.** They are kept, with `extra.special_class`.
+- **5 GT inputs are `ItemDoor`s with no registry name.** Those slots are written as `null`, with a note.
+- **GT metadata is recipe identity.** All of it goes into `extra` under GT's spellings: cleanroom, coil_heat, and
+  about 60 more.
+
+**Open**
+
+- The GitHub `export.yml` dispatch for 2.9.3 must run green. It is M3's last "done when", and it gives runner timings.
+- Crafting skips special recipe classes, counted in the collector notes: 2,304 dynamic NBT recipes, 155 AE2 and 66
+  Blood Magic recipes, and a long tail. M5's G5 cross-check against NEI measures the gap.
+- `cropsnh_crop` metadata objects are skipped; M8 covers crops.
 
 ## M2: schema, identity, builder on fixtures (2026-12-20)
 
@@ -121,12 +167,7 @@
 
 ## Next
 
-M3 starts the first game launch:
-
-- `packages/harness`: fetch, unpack, the JDK rule, the server launch from the pack's start script, and supervision;
-- `exporter/`: the Gradle template, lifecycle, `JsonlSink` and `NbtJson` writing the §7 forms, `Reflect`, and the M3
-  server collectors;
-- `export.yml`, dispatch only.
-
-The raw schemas in `packages/schema/src/raw/` are the contract the Java side writes to.
+1. Run `export.yml` for 2.9.3 on GitHub, then record the runner's boot time, export time and peak RSS in DESIGN §11.6.
+2. M4 adds the store, pointers, `plan`, gates G1–G4, G7 and G8, `promote`, the full `export.yml` on push, `discover.yml`
+   and `pull`.
 
