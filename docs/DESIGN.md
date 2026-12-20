@@ -323,7 +323,7 @@ All key derivation lives in `packages/schema/src/identity/`, with golden tests. 
 
 ### 6.1 Items, stacks, NBT
 
-- **Item key:** `<registry>@<meta>`. `registry` is exactly `Item.itemRegistry.getNameForObject(item)`, case kept, for example `gregtech:gt.metaitem.01@11305`. `meta` is the damage value. Meta 32767 means "any meta" and appears only in `ore_members` and in choice members built from wildcard inputs, never as an `items` row.
+- **Item key:** `<registry>@<meta>`. `registry` is exactly `Item.itemRegistry.getNameForObject(item)`, case kept, for example `gregtech:gt.metaitem.01@11305`. `meta` follows the rule the alu body uses for every stack it reports: `isItemStackDamageable() ? 0 : getItemDamage()`. Dataset keys therefore join with what a player or bot holds. The exporter applies it on a copy of the stack, because some items' `getDamage` writes NBT (GT++ `BaseItemDamageable`), and every collector uses the one helper (`Forms.meta`). A stored 32767 is kept as it is. Meta 32767 means "any meta" and appears only in `ore_members` and in choice members built from wildcard inputs, never as an `items` row.
 - **Stack key:** `<item key>#<h16>`, where `h16` is the first 16 hex characters of the sha256 of the stack's canonical NBT JSON. A stack subject references its `item`.
 - **Empty NBT.** An empty compound counts as no NBT.
 - **When NBT is identity.** A stack with NBT becomes a `stack` subject when NEI's item list shows it as its own entry (NEI already treats it as a distinct thing), or when its registry name is on the allowlist `packages/schema/data/nbt-identity.json` (seeded in M5 from the collision report, for example Forestry bees and TiC parts, unverified). Every other NBT stays data: it goes in `slots.nbt` and out of the recipe key, so display-only tags cannot split identity. The build reports items whose slots carry several distinct NBT values, as candidates for the allowlist.
@@ -822,6 +822,7 @@ Each has a working default. The milestone named settles it with a measurement.
 | Q12 | A derived `history.sqlite` (key → first/last release) | Not built | After M7 |
 | Q13 | Does upstream's prism-bootstrap + HeadlessNH stack carry our jar, properties and join? | Try it first (§11.4 step 0); own launcher as fallback | M5 spike |
 | Q14 | Does the oracle's AE2FC NEI stub shim apply to any release? | Apply only when a mod references `com/glodblock/github/nei/object/IRecipeExtractor` and no jar provides it | M5/M7 |
+| Q16 | Should NEI crafting pages fill in for crafting classes the registry reader cannot read (2.9.3: 2,304 dynamic NBT recipes, 155 AE2, 66 Blood Magic, and a tail)? The alu brain reads those from NEI today | Registry only; the gap is counted in the collector notes | M5: G5 measures the gap, then decide between per-class readers and an NEI fallback keyed by comparison key |
 | Q15 | Does `level-type=FLAT` shorten GTNH server boot? | Settled 2026-12-20: with FLAT and a fresh world, 2.9.3 reaches `ready` in 34–60 s locally (Ryzen 7 5800X; 60 s cold, 34–36 s warm); not compared against a default world | M3 |
 
 ## 18. Build order

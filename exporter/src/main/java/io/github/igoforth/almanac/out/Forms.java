@@ -46,9 +46,17 @@ public final class Forms {
         return name == null ? null : name.toString();
     }
 
-    /** The stack's damage value as stored, without the item's {@code getDamage} override. */
+    /**
+     * The meta of the item key (DESIGN §6.1), by the rule the alu body uses for every stack it reports:
+     * {@code isItemStackDamageable() ? 0 : getItemDamage()}, so dataset keys join with what a player holds.
+     * The wildcard 32767 stored in recipe and ore inputs stays as it is. The rule runs on a copy, because
+     * some items' {@code getDamage} writes NBT into the stack (GT++ {@code BaseItemDamageable}).
+     */
     public static int meta(ItemStack stack) {
-        return Reflect.getInt(ITEM_DAMAGE, stack);
+        int stored = Reflect.getInt(ITEM_DAMAGE, stack);
+        if (stored == MAX_META) return stored;
+        ItemStack copy = stack.copy();
+        return copy.isItemStackDamageable() ? 0 : copy.getItemDamage();
     }
 
     /** {@code {"r", "m", "n", "nbt"?}}. */

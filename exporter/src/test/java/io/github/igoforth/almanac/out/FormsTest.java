@@ -8,6 +8,7 @@ import java.util.List;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 
 import org.junit.jupiter.api.Test;
 
@@ -94,5 +95,24 @@ class FormsTest {
         assertNull(Forms.extraValue(new int[] { 1 }));
         assertNull(Forms.extraValue(Json.obj()));
         assertNull(Forms.extraValue(null));
+    }
+
+    @Test
+    void metaFollowsTheGameRuleOnACopy() {
+        Item tool = new Item().setMaxDamage(100);
+        assertEquals(0, Forms.meta(new ItemStack(tool, 1, 37)));
+        assertEquals(32767, Forms.meta(new ItemStack(tool, 1, 32767)));
+        Item plain = new Item().setHasSubtypes(true);
+        assertEquals(5, Forms.meta(new ItemStack(plain, 1, 5)));
+        Item overriding = new Item() {
+            @Override
+            public int getDamage(ItemStack stack) {
+                stack.setTagCompound(new NBTTagCompound());
+                return 9;
+            }
+        };
+        ItemStack held = new ItemStack(overriding, 1, 2);
+        assertEquals(9, Forms.meta(held));
+        assertNull(held.getTagCompound());
     }
 }

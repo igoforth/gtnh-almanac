@@ -1,8 +1,15 @@
 name: export
 
-# M3: dispatch only, one release, server side, into the runner's temp directory. Nothing is uploaded but the
-# exporter jar (this project's own code). M4 adds the plan, the store, the matrix and push triggers (DESIGN §13.3).
+# M3: one release, server side, into the runner's temp directory. Nothing is uploaded but the exporter jar
+# (this project's own code). Push runs cover the paths that change the game stage; M4 adds the plan, the store,
+# the matrix and the remaining paths (DESIGN §13.3).
 on:
+  push:
+    branches: [main]
+    paths:
+      - exporter/**
+      - packages/harness/**
+      - .github/workflows/export.yml
   workflow_dispatch:
     inputs:
       release:
@@ -62,5 +69,5 @@ jobs:
           path: ${{ runner.temp }}/exporter
       - name: Export
         env:
-          RELEASE: ${{ inputs.release }}
+          RELEASE: ${{ inputs.release || '2.9.3' }}
         run: pnpm almanac export "$RELEASE" --out "$RUNNER_TEMP/run" --exporter "$RUNNER_TEMP/exporter"
