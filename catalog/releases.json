@@ -1019,13 +1019,13 @@
     "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.9.3_Server_Java_17-26.zip",
-      "size": null,
-      "sha256": null
+      "size": 572786303,
+      "sha256": "72f78c55df7fd0fb001e0125e127b5675b6400a2993f2626b7878a8de845b24f"
     },
     "client": {
       "url": "https://downloads.gtnewhorizons.com/Multi_mc_downloads/GT_New_Horizons_2.9.3_Java_17-26.zip",
-      "size": null,
-      "sha256": null
+      "size": 754596395,
+      "sha256": "dab0362d995f99834b8a08ab97a5de416cb28e091acab49fd4defc2ac84581a1"
     },
     "manifest": null,
     "translations": null,
