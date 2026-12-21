@@ -249,7 +249,7 @@ GT recipes with `!mEnabled || mDuration < 0` are skipped, as the oracle does. Th
 These are defined in the milestone that fills them. Columns follow §5.1, and the subject of each row is a `subjects` row.
 
 - M5: `tooltips (subject, lang, mode CHECK IN ('plain','shift','ctrl'), lines JSON, PK (subject, lang, mode))`, `structures (controller subject, tier, …)` ported from alu's `structures.jsonl`, `carving_groups (grp, ore)` and `carving_members (grp, subject)`, `blocks (subject, color, light, falls, texture, texture_top)`.
-- M6: `quest_lines`, `quests`, `quest_prerequisites`, `quest_tasks`, `quest_rewards`, `quest_text (quest, lang, title, description)`, `guide_pages (book, path, lang, markdown)`, following `docs/PACKDATA.en.md` in alu.
+- M6 (`packages/schema/src/ddl.ts` holds the definitions): `quest_lines`, `quests`, `quest_line_members` (x, y and alu's order within a chapter), `quest_prerequisites`, `quest_tasks` and `quest_task_items`, `quest_rewards` and `quest_reward_items` (item references are subjects), `quest_text (quest, lang, title, description, source)`, `quest_line_text`, and `guide_pages (book, path, lang, title, parent, position, icon, items, quests, categories, author, date, markdown, source)`. Raw static records keep facts as written; the builder applies alu's cleaning and defaults. `images.sqlite.block_textures` holds every block texture of the pack as `<domain>:<path>` (domain lowercased), one 16 px tile per frame stacked top to bottom, with `frames` from the `.mcmeta` (24,631 on 2.9.3, 1,562 animated).
 - M8: `recipe_overclocks (recipe, tier, ticks, eut, profile, config_key)`, `ore_veins`, `vein_members`, `vein_dimensions`, `small_ores`, `underground_fluids`. Bees, crops and mob drops are recipe families with natural keys (§6.5).
 - M9: `search_cjk USING fts5 (grams, kind UNINDEXED, key UNINDEXED, lang UNINDEXED, tokenize = 'unicode61')`. `grams` holds each CJK run of a name split into overlapping bigrams plus single characters, space-separated; the consumer splits its query the same way. This closes the trigram gap for 1–2 character CJK queries: 钢, 钢板, 熔融钢 and 马达 all matched as expected on Node 24.22.2 (checked 2026-12-20). `quest_text` and `guide_pages` rows for other languages, with `source`.
 
@@ -366,7 +366,7 @@ Bees (`species uid`), IC2 crops (`owner:name`), CropsNH crops (`id`) and EEC mob
 
 ### 6.6 Quests and guide
 
-Quests keep BetterQuesting's ids as alu reads them. Guide pages are keyed by `(book, path)`. Text rows add `lang`.
+Quests keep BetterQuesting's ids as alu reads them: the legacy numeric id as lowercase hex, else the lowercase UUID (`packages/schema/src/identity/quest.ts`, golden-tested against Python's `uuid`). Chapter ids use the same form, and can equal a quest id, so they live in their own tables. Quest records carry their position in the quest database, which fixes chapter order where the prerequisite graph has cycles (17 on 2.9.3). From 2.9.3 the pack ships one `config/betterquesting/DefaultQuests.json.gz` rather than the per-quest `DefaultQuests/` directory alu read on 2.9.0; the reader takes either (checked 2026-12-21). Guide pages are keyed by `(book, path)`. Text rows add `lang`.
 
 ### 6.7 Across releases
 
@@ -809,6 +809,19 @@ Version order is `(major, minor, patch, stage, n)` with stage `beta < rc < stabl
 - **Packdata bridge** (M6): `almanac emit packdata <release> [--name-lang <lang>] --out DIR` writes alu's current `brain/packdata/*` files from a release's databases, in the shape of alu `docs/PACKDATA.en.md`. The brain switches data source with no code change. This is the first real data the live brain gets: on 2026-12-20 its 2.9.3 instance had only `guide.jsonl` (alu session, checked 2026-12-20).
   - The format's `name` field is the brain's display language (Chinese upstream), and `en` is written only when it differs. `--name-lang` picks the language for `name`, with en_US fallback, and defaults to `en_US` until M9 brings zh_CN. Every `name` in one emitted set uses one language, because the brain joins fluids between items and recipe `fin`/`fout` by name.
   - English-only fields the format lacks (for example `en` on handlers, structures or carving groups) may be added; the brain's loaders ignore unknown keys.
+  - **As built (M6, 2026-12-21, `packages/packdata`):** one module per file, with a strict zod contract per file and `checkPackdata` for the rules that span files.
+    - GT pages are keyed by their recipe map. Registry crafting splits into NEI's shaped and shapeless handler classes; smelting is the furnace handler.
+    - Fluids are in `fin`/`fout` on every page. Additive fields: `key`, `alt` (all alternatives of a GT fluid input), and `chance` on fluid outputs.
+    - GT hidden recipes are left out, as alu does.
+    - Items follow NEI order, then the items NEI lists only with NBT.
+    - `generatedAt` in `icons.json`/`atlas.json` is a digest of the image content, so re-emits are byte-identical and the panel's cache changes only when the pixels do.
+    - On 2.9.3, alu's two real-packdata tests pass, and the brain loads every file without warnings: 45,369 items, 299,544 recipes on 365 pages, 334 machines, 330 Chisel groups, 36,611 tooltips, 3,798 quests, 721 guide pages. `recipes.jsonl` is 120 MB with `any` uncapped; an emit takes ~12 s.
+  - **Data the brain uses that a build does not have yet:**
+    - NEI page titles: the builder keeps NEI page names only for the key slug, so handlers fall back to keys;
+    - GT recipe categories within a map: nine NEI pages such as macerator recycling merge into their map;
+    - the catalysts of the crafting and furnace NEI pages;
+    - names for the 15,311 items NEI does not list;
+    - the NEI list position of NBT stacks.
   - Constraints from the brain's loaders and persisted state (alu session, checked 2026-12-20 at alu `feat/claude-code`):
     - **Recipe keys go in an additive `key` field.** `recipes.jsonl` `h` is the handler key, not a recipe id. Rows are sorted by recipe key, so a recipe's line number (`ref`) stays stable across re-emits of one release. Across releases, `RecipeMark` falls back to the handler key plus the sorted slots.
     - **`handlers.json` `key` follows alu's rule exactly.** GT pages use the recipe category name, and other pages use the handler class name. Duplicates get `#2`, `#3`. Persisted methods store these keys.
