@@ -1,0 +1,29 @@
+{
+  "G1": {
+    "sides": ["server"],
+    "collectorMods": {
+      "gregtech-maps": "gregtech",
+      "nei-*": "NotEnoughItems"
+    },
+    "partialTolerant": []
+  },
+  "G2": {
+    "neiInvalidRatio": 0.001,
+    "fluidDisplayRegistries": [
+      "NotEnoughItems:neiFluidDisplay",
+      "gregtech:gt.GregTech_FluidDisplay"
+    ]
+  },
+  "G3": {
+    "categoryRecipes": 0.995,
+    "items": 0.999
+  },
+  "G4": {
+    "recipesChange": 0.15,
+    "missingCategories": 5,
+    "itemsChange": 0.1
+  },
+  "G7": {
+    "categoryKeys": 0.995
+  }
+}

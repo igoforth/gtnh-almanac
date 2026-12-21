@@ -1,0 +1,66 @@
+name: export-release
+
+# One release through its planned stages, the gates, and publish or reject (DESIGN §13.4). Data stays in the job
+# and the store; the only artifact is the exporter jar.
+on:
+  workflow_call:
+    inputs:
+      release:
+        type: string
+        required: true
+      outcome:
+        type: string
+        required: true
+      jdk:
+        type: number
+        required: true
+      stage:
+        type: string
+        default: auto
+      force:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    environment: store
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: game
+        run: echo "needed=${{ inputs.force || inputs.stage == 'game' || inputs.outcome == 'full' || inputs.outcome == 'game+build' }}" >> "$GITHUB_OUTPUT"
+      - if: steps.game.outputs.needed == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.jdk }}
+      - if: steps.game.outputs.needed == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: exporter
+          path: ${{ runner.temp }}/exporter
+      - name: Export
+        env:
+          RELEASE: ${{ inputs.release }}
+          OUTCOME: ${{ inputs.outcome }}
+          STAGE: ${{ inputs.stage }}
+          FORCE: ${{ inputs.force && '--force' || '' }}
+          ALMANAC_STORE: cffs://gtnh-almanac
+          ALMANAC_CACHE: ${{ runner.temp }}/cache
+          ALMANAC_WORK: ${{ runner.temp }}/work
+          CFFS_GATEWAY_URL: ${{ secrets.CFFS_GATEWAY_URL }}
+          CFFS_S3_ACCESS_KEY_ID: ${{ secrets.CFFS_S3_ACCESS_KEY_ID }}
+          CFFS_S3_SECRET_ACCESS_KEY: ${{ secrets.CFFS_S3_SECRET_ACCESS_KEY }}
+        run: pnpm almanac export "$RELEASE" --expect "$OUTCOME" --stage "$STAGE" $FORCE --exporter "$RUNNER_TEMP/exporter"

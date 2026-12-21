@@ -3,7 +3,7 @@ import { readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { Overrides, Release } from "@gtnh-almanac/catalog";
-import { fetchPack, type Log } from "./fetch.ts";
+import { fetchPack, type Log, type Mirror } from "./fetch.ts";
 import { resolveJava } from "./jdk.ts";
 import { cacheDir, workDir } from "./paths.ts";
 import { runServer, type ServerResult } from "./server.ts";
@@ -42,8 +42,9 @@ export async function prepareSide(
 	release: Release,
 	side: "server" | "client",
 	log: Log,
+	mirror?: Mirror,
 ): Promise<PreparedSide> {
-	const pack = await fetchPack(release[side], cacheDir(), log);
+	const pack = await fetchPack(release[side], cacheDir(), log, mirror);
 	const dest = join(workDir(), release.id, side);
 	if (await unpack(pack.path, pack.sha256, dest))
 		log(`  unpacked ${side} into ${dest}`);
@@ -62,6 +63,8 @@ export interface GameOptions {
 	logsDir: string;
 	exporterJar: string;
 	log: Log;
+	/** Packs from the store's mirror before upstream (DESIGN §11.1). */
+	mirror?: Mirror;
 }
 
 export interface GameReport {
@@ -73,7 +76,7 @@ export interface GameReport {
 
 /** The game stage for the server side (M3): boot, run the server collectors, stop. */
 export async function runGame(o: GameOptions): Promise<GameReport> {
-	const server = await prepareSide(o.release, "server", o.log);
+	const server = await prepareSide(o.release, "server", o.log, o.mirror);
 	const java = await resolveJava(o.release.jdk, cacheDir(), o.log);
 	const exporterTree = await gitTree("exporter/src/main").catch(
 		() => "uncommitted",

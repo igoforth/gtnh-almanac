@@ -1,11 +1,17 @@
 #!/usr/bin/env node
-import { Command, InvalidArgumentError } from "commander";
+import { Command, InvalidArgumentError, Option } from "commander";
 import { runBuild } from "./commands/build.ts";
 import { parseStatuses, runCatalog } from "./commands/catalog.ts";
 import { runDiscover } from "./commands/discover.ts";
 import { runDump } from "./commands/dump.ts";
 import { runExport } from "./commands/export.ts";
 import { runFetch } from "./commands/fetch.ts";
+import { runIndex } from "./commands/index.ts";
+import { runMirror } from "./commands/mirror.ts";
+import { runPlan } from "./commands/plan.ts";
+import { runPromote } from "./commands/promote.ts";
+import { runPull } from "./commands/pull.ts";
+import { OUTCOMES } from "./plan.ts";
 
 const program = new Command("almanac")
 	.description(
@@ -67,24 +73,88 @@ program
 	.option("--side <side>", "server, client or both", "both")
 	.action(runFetch);
 
+const outcomeOption = new Option(
+	"--expect <outcome>",
+	"the plan outcome the workflow saw; stop when it has changed",
+).choices(OUTCOMES);
+
+program
+	.command("plan")
+	.description(
+		"per release, what the next run needs: none, gate, build, static+build, game+build or full",
+	)
+	.argument("[releases...]", "release ids (default: every active release)")
+	.option("--catalog-dir <dir>", "the catalog directory", "catalog")
+	.option("--json", "print the workflow matrix as JSON")
+	.option("--all", "keep releases whose outcome is none in the matrix")
+	.action(runPlan);
+
 program
 	.command("export")
 	.description(
-		"run one release through the game (server side) and the build into a local run directory",
+		"one release through its planned stages, the gates, then publish or reject",
 	)
 	.argument("<release>", "release id")
 	.option("--catalog-dir <dir>", "the catalog directory", "catalog")
-	.option(
-		"--stage <stage>",
-		"game: launch the game, then build; build: rebuild from the raw input already there",
-		"game",
+	.addOption(outcomeOption)
+	.addOption(
+		new Option(
+			"--stage <stage>",
+			"override the plan: game relaunches the game, build rebuilds from stored raw input",
+		)
+			.choices(["auto", "game", "build"])
+			.default("auto"),
 	)
-	.option("--out <dir>", "run directory (default .almanac/runs/<release>)")
+	.option("--force", "relaunch everything, whatever the plan says", false)
 	.option(
 		"--exporter <path>",
 		"exporter jar, or a directory of build jars (default exporter/build/libs)",
 	)
 	.action(runExport);
+
+program
+	.command("mirror")
+	.description(
+		"download packs, record their sha256 and size in the catalog, and copy them to the store",
+	)
+	.argument("[releases...]", "release ids (default: every active release)")
+	.option("--catalog-dir <dir>", "the catalog directory", "catalog")
+	.option("--accept-new", "accept an upstream file whose hash changed")
+	.action(runMirror);
+
+program
+	.command("index")
+	.description(
+		"write missing changes.sqlite files and index.json; report, sync failure issues, prune",
+	)
+	.option("--catalog-dir <dir>", "the catalog directory", "catalog")
+	.option("--issues", "open, update and close export-failure issues with gh")
+	.option("--prune", "delete raw input and builds no pointer needs")
+	.action(runIndex);
+
+program
+	.command("promote")
+	.description(
+		"point a release at a stored build: a rollback, or a reviewed promotion of a rejected build",
+	)
+	.argument("<release>", "release id")
+	.argument("<buildKey>", "the build to point at")
+	.option("--catalog-dir <dir>", "the catalog directory", "catalog")
+	.option(
+		"--reason <text>",
+		"why a rejected build is acceptable (written to catalog/acknowledged.json)",
+	)
+	.action(runPromote);
+
+program
+	.command("pull")
+	.description(
+		"download a release's published data.sqlite, verify it and decompress it",
+	)
+	.argument("<release>", "release id")
+	.requiredOption("--out <path>", "where to write data.sqlite")
+	.option("--changes", "also pull changes.sqlite against the previous release")
+	.action(runPull);
 
 try {
 	await program.parseAsync();

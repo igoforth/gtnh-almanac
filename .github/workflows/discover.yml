@@ -1,0 +1,54 @@
+name: discover
+
+# New upstream releases: refresh the catalog, mirror the packs of active releases, commit, and start an export
+# run (DESIGN §13.2). A push made with GITHUB_TOKEN starts no workflow, so the export is dispatched.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: discover
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    environment: store
+    env:
+      ALMANAC_STORE: cffs://gtnh-almanac
+      CFFS_GATEWAY_URL: ${{ secrets.CFFS_GATEWAY_URL }}
+      CFFS_S3_ACCESS_KEY_ID: ${{ secrets.CFFS_S3_ACCESS_KEY_ID }}
+      CFFS_S3_SECRET_ACCESS_KEY: ${{ secrets.CFFS_S3_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm almanac discover
+      - name: Mirror the packs of active releases
+        env:
+          ALMANAC_CACHE: ${{ runner.temp }}/cache
+        run: pnpm almanac mirror
+      - id: commit
+        name: Commit the catalog
+        run: |
+          if git diff --quiet -- catalog; then echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add catalog
+          git commit -m "catalog: discover and mirror"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run export.yml --ref main

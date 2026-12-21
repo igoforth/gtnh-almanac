@@ -353,7 +353,7 @@ All key derivation lives in `packages/schema/src/identity/`, with golden tests. 
 
 - **Content key:** `h16(sha256(canonicalJSON(["recipe", category, width, height, eut, ticks, special, extra, slots])))`, where `slots` is `[[side, slot, kind, key, amount, consumed, chance], …]` in stored order and absent values are `null`. `extra` is part of identity. Descriptive data goes in separate tables instead of `extra`.
 - **Slot order:** registry families keep the game's array order, because order can carry meaning (GT assembly line inputs). The slot number is the raw array index, and an empty (`null`) position leaves a gap; for shaped crafting the gap is the shape. NEI grid pages use the grid index 0–8; inputs without one are sorted and numbered from 9. NEI non-grid pages are sorted by `(side, kind, key, amount, consumed, chance)` and renumbered, because NEI's permutation order is not a property of the recipe.
-- **Unstable game order.** Some GT maps build their output arrays in an order that changes from one export to the next, though the slots are the same. On 2.9.3: all 43 `gt.recipe.eyeofharmony` recipes and 35 each in `gt.recipe.centrifuge` and `gt.recipe.multicentrifuge`; inputs were stable everywhere. Maps listed in `packages/build/data/unordered-outputs.json`, each with its reason, have their outputs sorted like an NEI page's. Every other map keeps the game's order, because output position can mean something (distillation tower layers). Gate G7 finds a newly unstable map, because a whole category's keys churn on a re-export.
+- **Unstable game order.** Some GT maps build their output arrays in an order that changes from one export to the next, though the slots are the same. On 2.9.3: all 43 `gt.recipe.eyeofharmony` recipes and 35 each in `gt.recipe.centrifuge` and `gt.recipe.multicentrifuge`; inputs were stable everywhere. Maps listed in `packages/build/data/unordered-outputs.json`, each with its reason, have their outputs sorted like an NEI page's. Every other map keeps the game's order, because output position can mean something (distillation tower layers). Gate G7 finds a newly unstable map, because a whole category's keys churn on a re-export. Adding a map to the list changes that map's keys, so it counts as an identity change for that category: the same PR adds a G7 acknowledgement for each active release.
 - **Stored order** (the order of `slots` in the content key): side `in`, then `out`, then `other`, then slot number. `consumed` enters the key as `0`/`1`.
 - **Duplicates:** rows with equal content in one category merge into one row with `copies = n`. Rows that differ in anything stay separate, including recipes that differ only in ticks or EU/t. The attributes of merged copies combine so that input order cannot change them: `display_only` and `hidden` are set only when every copy has them, and each slot keeps the smallest data `nbt` (`NULL` first).
 - **Collisions:** equal keys with different canonical content fail G2. With 64-bit keys and 10⁶ recipes, the chance of a collision is about 3·10⁻⁸.
@@ -455,7 +455,21 @@ Two further criteria also favour SQLite: lazy HTTP access (a range-request VFS c
 
 ### 9.2 Layout
 
-The R2 bucket `gtnh-almanac` is private. The local `file:` store mirrors the layout.
+The store is the private bucket `gtnh-almanac` on the owner's cloudflare-fs, reached through its S3-compatible endpoint (`cffs://gtnh-almanac`). It uses a key pair scoped to that bucket alone. The local `file:` store mirrors the layout, and `r2://` (Cloudflare R2) stays a supported backend.
+
+**Why cloudflare-fs (decided 2026-12-21).** The owner's rule was cloudflare-fs when the store would exceed 10 GB. The estimate, built from M3's measured 2.9.3 sizes:
+- the pack mirror is about 1.3 GB per release, about 27 GB for 20 stables;
+- raw input plus builds, once M5 adds icons, NEI and tooltips, are about 1 GB per release under §9.2 retention, about 20 GB in all;
+- that makes about 45 GB at full backfill, and about 2.4 GB today.
+
+cloudflare-fs also chunks content-defined (FastCDC) and dedups, and consecutive pack zips share most of their mod jars byte for byte. Its properties the pipeline depends on, from its S3.md (checked 2026-12-21):
+- read-after-write consistency, kept through R2 staging;
+- a ~5 s commit floor per write;
+- multipart upload, which the client uses above 64 MiB, because Cloudflare caps a request body below a pack's size;
+- listings capped at 1000 keys per request, well above any per-release prefix;
+- keys limited to `A-Za-z0-9-._~/`, which every layout key satisfies.
+
+A missing bucket lists as empty there, so every command checks the bucket first (`Store.verify`).
 
 ```
 packs/<release>/<sha256>.zip                     private mirror of upstream zips, read only by CI
@@ -717,7 +731,7 @@ All third-party actions are pinned by full commit SHA. Node comes from `.tool-ve
 
 ### 13.6 Secrets and environments
 
-The `store` environment can deploy only from `main`. It holds `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (a token scoped to the `gtnh-almanac` bucket). Pull-request runs never see it. `.env.example` lists the same names plus `ALMANAC_STORE`, `ALMANAC_WORK`, `ALMANAC_CACHE` and `ALMANAC_DISPLAY`.
+The `store` environment can deploy only from `main`. It holds `CFFS_GATEWAY_URL`, `CFFS_S3_ACCESS_KEY_ID` and `CFFS_S3_SECRET_ACCESS_KEY`, a cloudflare-fs key scoped to the `gtnh-almanac` bucket. Pull-request runs never see it. `.env.example` lists the same names, the `R2_*` names of the alternative backend, and `ALMANAC_STORE`, `ALMANAC_WORK`, `ALMANAC_CACHE` and `ALMANAC_DISPLAY`.
 
 ## 14. Quality gates
 
@@ -825,7 +839,7 @@ Each has a working default. The milestone named settles it with a measurement.
 | Q13 | Does upstream's prism-bootstrap + HeadlessNH stack carry our jar, properties and join? | Try it first (§11.4 step 0); own launcher as fallback | M5 spike |
 | Q14 | Does the oracle's AE2FC NEI stub shim apply to any release? | Apply only when a mod references `com/glodblock/github/nei/object/IRecipeExtractor` and no jar provides it | M5/M7 |
 | Q16 | Should NEI crafting pages fill in for crafting classes the registry reader cannot read (2.9.3: 2,304 dynamic NBT recipes, 155 AE2, 66 Blood Magic, and a tail)? The alu brain reads those from NEI today | Registry only; the gap is counted in the collector notes | M5: G5 measures the gap, then decide between per-class readers and an NEI fallback keyed by comparison key |
-| Q17 | Some fluid colours depend on GT++ startup order. On 2.9.3, `molten.incoloy020` came out 16777215 (white) in some exports and 14923434 in others, and `molten.incoloyma956` behaved the same way. The value is stable within a run, so reading it twice does not help. The `fluids` table hash, and with it `content_hash`, can therefore differ between two exports of the same pack, while recipe keys do not | Keep the value as the game reports it; per-table hashes in `report.json` show which table changed | M4: the no-op publish and G7 compare per table, and accept a `fluids`-only difference with this as the reason |
+| Q17 | Some fluid colours depend on GT++ startup order. On 2.9.3, `molten.incoloy020` came out 16777215 (white) in some exports and 14923434 in others, and `molten.incoloyma956` behaved the same way. The value is stable within a run, so reading it twice does not help. The `fluids` table hash, and with it `content_hash`, can therefore differ between two exports of the same pack, while recipe keys do not | Keep the value as the game reports it; per-table hashes in `report.json` show which table changed | M4: the no-op publish compares `content_hash` exactly, so a build that differs only in `fluids` is published as a new build. G7 compares recipe keys only, so this does not affect it. Revisit if it flaps in practice |
 | Q15 | Does `level-type=FLAT` shorten GTNH server boot? | Settled 2026-12-20: with FLAT and a fresh world, 2.9.3 reaches `ready` in 34–60 s locally (Ryzen 7 5800X; 60 s cold, 34–36 s warm); not compared against a default world | M3 |
 
 ## 18. Build order

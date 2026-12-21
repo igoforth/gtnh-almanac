@@ -4,6 +4,7 @@ packages:
 catalog:
   '@biomejs/biome': ^2.6.11
   '@types/node': ^26.6.12
+  aws4fetch: ^1.0.20
   commander: ^15.1.0
   tsdown: ^0.23.11
   typescript: ^7.1.2

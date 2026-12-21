@@ -1,0 +1,258 @@
+import {
+	chmod,
+	cp,
+	mkdir,
+	mkdtemp,
+	readdir,
+	readFile,
+	writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import {
+	type Overrides,
+	type Release,
+	serializeCatalog,
+} from "@gtnh-almanac/catalog";
+import { layout, openStore, readPointer, uploadDir } from "@gtnh-almanac/store";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { runExport } from "../src/commands/export.ts";
+import { runIndex } from "../src/commands/index.ts";
+import { runPromote } from "../src/commands/promote.ts";
+import { runPull } from "../src/commands/pull.ts";
+import { readTrees, runKeys, type Trees } from "../src/runkeys.ts";
+
+const FIXTURE_RAW = join(
+	import.meta.dirname,
+	"..",
+	"..",
+	"build",
+	"tests",
+	"fixtures",
+	"raw",
+);
+const sha = (c: string) => c.repeat(64);
+
+const release: Release = {
+	id: "2.9.3",
+	label: "2.9.3",
+	channel: "stable",
+	line: "2.9",
+	date: "2026-12-13",
+	maxJava: 26,
+	jdk: 25,
+	status: "active",
+	reason: null,
+	server: {
+		url: "https://downloads.example/server.zip",
+		size: 1,
+		sha256: sha("a"),
+	},
+	client: {
+		url: "https://downloads.example/client.zip",
+		size: 1,
+		sha256: sha("b"),
+	},
+	manifest: null,
+	translations: null,
+	languages: [],
+};
+const overridesA: Overrides = {
+	enabledFrom: "2.9.3",
+	releases: {},
+	disableMods: [],
+};
+// A different override gives a different game key, so the second build is a new build of the same release.
+const overridesB: Overrides = {
+	...overridesA,
+	disableMods: [{ mod: "Opis", reason: "test" }],
+};
+
+const env = { ...process.env };
+let root: string;
+let catalogDir: string;
+let ghLog: string;
+let trees: Trees;
+
+const writeOverrides = (o: Overrides) =>
+	writeFile(
+		join(catalogDir, "overrides.json"),
+		`${JSON.stringify(o, null, 2)}\n`,
+	);
+
+/** Stores raw input for a release's game key, as a finished game stage would. */
+async function storeRaw(
+	overrides: Overrides,
+	edit?: (file: string, lines: string[]) => string[],
+) {
+	const keys = runKeys(release, overrides, trees);
+	const dir = join(root, `raw-${keys.gameKey.slice(0, 8)}`);
+	await cp(FIXTURE_RAW, dir, { recursive: true });
+	if (edit !== undefined) {
+		for (const name of await readdir(join(dir, "server"))) {
+			if (!name.endsWith(".jsonl")) continue;
+			const path = join(dir, "server", name);
+			const lines = (await readFile(path, "utf8"))
+				.split("\n")
+				.filter((l) => l !== "");
+			await writeFile(path, `${edit(`server/${name}`, lines).join("\n")}\n`);
+		}
+	}
+	await uploadDir(
+		openStore(),
+		layout.raw(release.id, "game", keys.gameKey),
+		dir,
+	);
+	return keys;
+}
+
+beforeAll(async () => {
+	root = await mkdtemp(join(tmpdir(), "almanac-pipeline-"));
+	catalogDir = join(root, "catalog");
+	await mkdir(catalogDir);
+	await writeFile(
+		join(catalogDir, "releases.json"),
+		serializeCatalog([release]),
+	);
+	await writeOverrides(overridesA);
+	await writeFile(join(catalogDir, "acknowledged.json"), "[]\n");
+	ghLog = join(root, "gh.log");
+	const gh = join(root, "gh");
+	await writeFile(
+		gh,
+		`#!/bin/sh\necho "$@" >> "${ghLog}"\nif [ "$1 $2" = "issue list" ]; then echo "[]"; fi\n`,
+	);
+	await chmod(gh, 0o755);
+	process.env.ALMANAC_STORE = `file://${join(root, "store")}`;
+	process.env.ALMANAC_WORK = join(root, "work");
+	process.env.ALMANAC_GH = gh;
+	delete process.env.GITHUB_STEP_SUMMARY;
+	delete process.env.GITHUB_OUTPUT;
+	trees = await readTrees();
+});
+
+afterAll(() => {
+	process.env = env;
+	process.exitCode = 0;
+});
+
+describe("publish, reject, index (DESIGN §18 M4)", () => {
+	let first: ReturnType<typeof runKeys>;
+	let second: ReturnType<typeof runKeys>;
+
+	it("publishes a first build from stored raw input without launching the game", async () => {
+		first = await storeRaw(overridesA);
+		await runExport(release.id, { catalogDir, stage: "auto", force: false });
+		expect(process.exitCode ?? 0).toBe(0);
+		const pointer = await readPointer(openStore(), release.id);
+		expect(pointer?.buildKey).toBe(first.buildKey);
+		expect(pointer?.previous).toEqual([]);
+	});
+
+	it("does nothing when the plan finds the pointer already at this build", async () => {
+		await runExport(release.id, { catalogDir, stage: "auto", force: false });
+		expect((await readPointer(openStore(), release.id))?.buildKey).toBe(
+			first.buildKey,
+		);
+	});
+
+	it("rejects a build that lost a category (G3), keeps the pointer, and keeps the report in rejected/", async () => {
+		await writeOverrides(overridesB);
+		second = await storeRaw(overridesB, (file, lines) =>
+			file === "server/gregtech-maps.jsonl"
+				? lines.filter((l) => !l.includes("gt.recipe.fusionreactor"))
+				: lines,
+		);
+		await runExport(release.id, { catalogDir, stage: "auto", force: false });
+		expect(process.exitCode).toBe(1);
+		process.exitCode = 0;
+		const store = openStore();
+		expect((await readPointer(store, release.id))?.buildKey).toBe(
+			first.buildKey,
+		);
+		const rejected = JSON.parse(
+			(
+				(await store.get(
+					layout.rejected(release.id, second.buildKey, "report.json"),
+				)) as Buffer
+			).toString("utf8"),
+		) as {
+			gates: {
+				gate: string;
+				status: string;
+				failures: { subject: string }[];
+			}[];
+		};
+		const g3 = rejected.gates.find((g) => g.gate === "G3");
+		expect(g3?.status).toBe("fail");
+		expect(g3?.failures.map((f) => f.subject)).toContain(
+			"gt:gt.recipe.fusionreactor",
+		);
+	});
+
+	it("opens an export-failure issue for the rejected release", async () => {
+		await runIndex({ catalogDir, issues: true });
+		const calls = await readFile(ghLog, "utf8");
+		expect(calls).toContain("issue list --label export-failure");
+		expect(calls).toMatch(
+			/issue create --title export failure: 2\.9\.3 --label export-failure --body/,
+		);
+		const index = JSON.parse(
+			((await openStore().get(layout.index)) as Buffer).toString("utf8"),
+		) as { releases: { release: string; buildKey: string }[] };
+		expect(index.releases).toEqual([
+			expect.objectContaining({ release: "2.9.3", buildKey: first.buildKey }),
+		]);
+	});
+
+	it("does not retry a rejected build until its acknowledgements change", async () => {
+		await runExport(release.id, { catalogDir, stage: "auto", force: false });
+		expect(process.exitCode ?? 0).toBe(0);
+		expect((await readPointer(openStore(), release.id))?.buildKey).toBe(
+			first.buildKey,
+		);
+	});
+
+	it("pulls the published database, verified and decompressed", async () => {
+		const out = join(root, "pulled", "gtnh-2.9.3.sqlite");
+		await runPull(release.id, { out });
+		const db = new DatabaseSync(out, { readOnly: true });
+		expect({ ...db.prepare("PRAGMA application_id").get() }).toEqual({
+			application_id: 1196707400,
+		});
+		expect(
+			Number(
+				(db.prepare("SELECT count(*) AS n FROM recipes").get() as { n: number })
+					.n,
+			),
+		).toBeGreaterThan(0);
+		db.close();
+	});
+
+	it("promotes the rejected build with a reason, writing its acknowledgements", async () => {
+		await runPromote(release.id, second.buildKey, {
+			catalogDir,
+			reason: "fusion map removed on purpose in this test",
+		});
+		const pointer = await readPointer(openStore(), release.id);
+		expect(pointer?.buildKey).toBe(second.buildKey);
+		expect(pointer?.previous).toEqual([first.buildKey]);
+		const acknowledged = JSON.parse(
+			await readFile(join(catalogDir, "acknowledged.json"), "utf8"),
+		) as { gate: string; subject: string }[];
+		expect(acknowledged).toContainEqual(
+			expect.objectContaining({
+				gate: "G3",
+				subject: "gt:gt.recipe.fusionreactor",
+			}),
+		);
+	});
+
+	it("rolls back to the previous build", async () => {
+		await runPromote(release.id, first.buildKey, { catalogDir });
+		const pointer = await readPointer(openStore(), release.id);
+		expect(pointer?.buildKey).toBe(first.buildKey);
+		expect(pointer?.previous).toEqual([second.buildKey]);
+	});
+});

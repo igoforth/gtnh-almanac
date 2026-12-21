@@ -37,7 +37,7 @@ per milestone is in [docs/STATUS.md](docs/STATUS.md).
 
 TypeScript runs on Node 26 (asdf `.tool-versions`), with a pnpm workspace, zod v4, `node:sqlite`, Vitest, Biome and
 tsdown. The runtime JDK is chosen per release from Temurin 17, 21 and 25 (DESIGN §11.2). Rendering uses Xvfb with Mesa
-llvmpipe. The store is Cloudflare R2.
+llvmpipe. The store is the owner's cloudflare-fs, reached through its S3 endpoint (DESIGN §9.2).
 
 ## Commands
 
@@ -62,8 +62,8 @@ pnpm test:e2e                            # real pack + game run, opt-in; needs X
 (cd exporter && ./gradlew build)         # exporter jar -> exporter/build/libs/
 ```
 
-The store comes from `ALMANAC_STORE`: `file://<dir>` locally (default `.almanac/store`), `r2://<bucket>` in CI. R2
-credentials live in `.env`, and `.env.example` lists every variable.
+The store comes from `ALMANAC_STORE`: `file://<dir>` locally (default `.almanac/store`), `cffs://gtnh-almanac` in CI
+(`r2://<bucket>` also works). Store credentials live in `.env`, and `.env.example` lists every variable.
 
 ## Architecture
 

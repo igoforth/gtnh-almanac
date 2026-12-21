@@ -64,8 +64,15 @@ export function canonicalMapId(native: string, release: string): string {
 	return native;
 }
 
+/** How each side's run ended: `ok` or `failed` from its run.json, or why it does not count. */
+export type SideState =
+	| { status: "ok" }
+	| { status: "failed" }
+	| { status: "missing"; reason: string };
+
 export interface Collected {
 	model: Model;
+	sides: Record<"server" | "client", SideState>;
 	release: string;
 	languages: string[];
 	/** `<side>/<collector>` → rows that failed their schema. */
@@ -92,8 +99,15 @@ export async function collect(rawDir: string): Promise<Collected> {
 	const release = releases[0] as string;
 
 	const model = new Model();
+	const state = (input: RawSideInput | string): SideState =>
+		typeof input === "string"
+			? { status: "missing", reason: input }
+			: input.run.status === "ok"
+				? { status: "ok" }
+				: { status: "failed" };
 	const out: Collected = {
 		model,
+		sides: { server: state(server), client: state(client) },
 		release,
 		languages: [],
 		invalid: {},

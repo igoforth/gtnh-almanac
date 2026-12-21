@@ -16,8 +16,10 @@
   "dependencies": {
     "@gtnh-almanac/build": "workspace:*",
     "@gtnh-almanac/catalog": "workspace:*",
+    "@gtnh-almanac/gates": "workspace:*",
     "@gtnh-almanac/harness": "workspace:*",
     "@gtnh-almanac/schema": "workspace:*",
+    "@gtnh-almanac/store": "workspace:*",
     "commander": "catalog:"
   },
   "devDependencies": {

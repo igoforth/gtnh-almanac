@@ -3,6 +3,7 @@ export {
 	fetchFile,
 	fetchPack,
 	type Log,
+	type Mirror,
 	PackChangedError,
 } from "./fetch.ts";
 export {

@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { collect } from "./collect.ts";
+import { type Collected, collect } from "./collect.ts";
 import { collectKeys, writeKeys } from "./keys.ts";
 import { NOTICES } from "./notices.ts";
 import { writeData } from "./write.ts";
@@ -38,6 +38,8 @@ export interface BuildReport {
 	crossCheck: Record<string, number>;
 	notes: string[];
 	bytes: number;
+	/** How each side's run ended (gate G1). */
+	sides: Collected["sides"];
 }
 
 /** Raw input → `data.sqlite`, `keys.jsonl.zst` and `report.json` in `outDir` (DESIGN §3 stage 5). */
@@ -115,6 +117,7 @@ export async function buildRelease({
 			.sort(),
 		crossCheck: Object.fromEntries(Object.entries(collected.crossCheck).sort()),
 		notes: collected.notes,
+		sides: collected.sides,
 		bytes,
 	};
 	await writeFile(

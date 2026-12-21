@@ -39,12 +39,25 @@ async function hashFile(
  * against the catalog's recorded size and sha256. A recorded hash that no longer matches is "upstream file
  * changed": the new bytes are kept under their own hash and the error names both.
  */
-export function fetchPack(
+/** Copies a mirrored pack (`packs/<release>/<sha256>.zip` in the store) to `path`; `false` when the store has none. */
+export type Mirror = (sha256: string, path: string) => Promise<boolean>;
+
+export async function fetchPack(
 	pack: Pack,
 	cache: string,
 	log: Log,
+	mirror?: Mirror,
 ): Promise<FetchedPack> {
-	return fetchFile(pack, join(cache, "packs"), ".zip", log);
+	const packs = join(cache, "packs");
+	if (mirror !== undefined && pack.sha256 !== null) {
+		const path = join(packs, `${pack.sha256}.zip`);
+		if ((await sizeOf(path)) === null) {
+			await mkdir(packs, { recursive: true });
+			if (await mirror(pack.sha256, path))
+				log(`  copied ${pack.sha256.slice(0, 12)}… from the store mirror`);
+		}
+	}
+	return fetchFile(pack, packs, ".zip", log);
 }
 
 /** A download into `<dir>/<sha256><ext>`, resumed and verified as for packs. */
