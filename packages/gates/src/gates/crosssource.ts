@@ -27,9 +27,14 @@ export function crossSource(
 		serverKeys += m.server;
 		matchedKeys += m.matched;
 		const counts = `${m.server} server, ${m.nei} NEI, ${m.matched} in both, ${m.hidden} hidden on the server, ${m.pages} NEI pages`;
-		if (m.server > 0 && m.nei === 0) {
+		// Hard only when NEI has a page for the map and drew nothing on it. GT shows some maps through another one
+		// (2.9.3: gt.recipe.cuttingsaw through gt.recipe.fakecuttingsaw) or not at all; those are notes.
+		if (m.server > 0 && m.nei === 0 && m.pages > 0) {
 			undrawn++;
-			findings.fail(map, `no NEI recipes: ${counts}`);
+			findings.fail(map, `no NEI recipes on its NEI page: ${counts}`);
+		} else if (m.server > 0 && m.pages === 0) {
+			differ++;
+			findings.note(`${map}: no NEI page shows this map: ${counts}`);
 		} else if (m.matched > 0 && m.matched === m.server && m.matched === m.nei) {
 			full++;
 		} else {

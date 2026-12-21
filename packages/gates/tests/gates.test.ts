@@ -605,10 +605,30 @@ describe("G5 cross-source", () => {
 			{
 				subject: "gt:gt.recipe.fusionreactor",
 				detail:
-					"no NEI recipes: 1 server, 0 NEI, 0 in both, 0 hidden on the server, 1 NEI pages",
+					"no NEI recipes on its NEI page: 1 server, 0 NEI, 0 in both, 0 hidden on the server, 1 NEI pages",
 			},
 		]);
 		expect(passed(results)).toBe(false);
+	});
+
+	it("notes, without failing, a map that no NEI page shows", async () => {
+		const candidate = await buildCandidate(
+			await rawCopy({
+				lines: (file, lines) =>
+					file === "client/nei-pages.jsonl"
+						? lines.filter(
+								(l) => !l.includes('"gtMap":"gt.recipe.fusionreactor"'),
+							)
+						: file === "client/nei-recipes.jsonl"
+							? lines.filter((l) => !l.startsWith('{"page":7,'))
+							: lines,
+			}),
+		);
+		const g5 = gateOf(gates(candidate, { same: null, previous: null }), "G5");
+		expect(g5.failures).toEqual([]);
+		expect(g5.details.join("\n")).toContain(
+			"gt:gt.recipe.fusionreactor: no NEI page shows this map",
+		);
 	});
 
 	it("does not fail a map whose server recipes are all hidden from NEI", async () => {
