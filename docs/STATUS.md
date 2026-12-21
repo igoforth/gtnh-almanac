@@ -57,8 +57,8 @@
 
 **Open**
 
-- **Consumer access.** DESIGN §16 wants consumers to pull with a read-only token, but cloudflare-fs keys are scoped by
-  bucket, not read-only. Options: a read-only flag on cffs keys, or a pull through a public channel.
+- **Consumer access.** alu needs no read-only key: its deploy pulls and emits on the owner's machine (DESIGN §16). A
+  read-only flag on cloudflare-fs keys remains the long-term addition for other consumers.
 - **From the gates review:**
   - M5's builder must drop `NotEnoughItems:neiFluidDisplay` entries from the NEI item list, or G2 must check `items`
     as well as slots.
