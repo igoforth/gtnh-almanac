@@ -130,3 +130,79 @@ export const NeiRecipeRecord = z.strictObject({
 	special: z.int().optional(),
 	fake: z.boolean().optional(),
 });
+
+/** A block as placed: registry name and world meta. */
+export const BlockRef = z.strictObject({
+	r: z.string().min(1),
+	m: z.int().min(0).max(32767),
+});
+
+const rgb = z.int().min(0).max(0xffffff);
+const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+
+/** `chisel` (server): one Chisel carving group, from `CarvingUtils`. Groups with a single member are left out. */
+export const ChiselRecord = z.strictObject({
+	group: z.string().min(1),
+	/** The ore name the group also accepts, when it has one. */
+	ore: z.string().min(1).optional(),
+	members: z.array(BlockRef).min(2),
+});
+
+/**
+ * `tooltips` (client), written as `tooltips.<lang>.jsonl.gz`: the body of an item's tooltip as a player sees it
+ * with the inventory open, colours and styles removed (alu's capture). Name line, key-hint line and mod line are
+ * not part of it. `shift`/`ctrl` replace `plain` while the key is held; present only when they differ.
+ */
+export const TooltipRecord = z.strictObject({
+	item: StackForm,
+	plain: z.array(z.string()),
+	shift: z.array(z.string()).optional(),
+	ctrl: z.array(z.string()).optional(),
+});
+
+/** `blocks` (client): opaque full blocks with their average texture colours (alu's block table). */
+export const BlockRecord = z.strictObject({
+	block: BlockRef,
+	/** Average side colour, 0xRRGGBB. */
+	color: rgb,
+	/** Average top colour, when it differs from the sides. */
+	top: rgb.optional(),
+	/** `<domain>:<path>` under `assets/<domain>/textures/blocks/`. */
+	texture: z.string().min(1),
+	textureTop: z.string().min(1).optional(),
+	falls: z.boolean(),
+	light: z.int().min(0).max(15),
+});
+
+/**
+ * `structures` (client): one multiblock structure as StructureLib builds it in a dummy world, for the tiers it
+ * covers (tiers with equal structures merge). `runs` encodes the box as `[paletteIndex, count, …]` over
+ * `index = (y * sz + z) * sx + x`; palette entry 0 is air.
+ */
+export const StructureRecord = z.strictObject({
+	controller: StackForm,
+	tiers: z.array(z.int().min(1)).min(1),
+	maxTier: z.int().min(1),
+	size: z.tuple([z.int().min(1), z.int().min(1), z.int().min(1)]),
+	origin: z.tuple([z.int().min(0), z.int().min(0), z.int().min(0)]),
+	facing: z.enum(["north", "south", "east", "west", "up", "down"]),
+	palette: z.array(BlockRef).min(1),
+	runs: z.array(z.int().min(0)),
+});
+
+export const IconGap = z.enum(["blank", "magenta", "checkerboard", "error"]);
+
+/**
+ * `icons` (client): one line per item stack rendered. `png` names an entry `<sha256>.png` of the side's
+ * `icons.zip` (STORED); a stack that could not be rendered usefully has `gap` instead.
+ */
+export const IconRecord = z.union([
+	z.strictObject({ item: StackForm, png: sha256 }),
+	z.strictObject({ item: StackForm, gap: IconGap }),
+]);
+
+/** `fluid-icons` (client): the same for fluids, by fluid name. */
+export const FluidIconRecord = z.union([
+	z.strictObject({ fluid: z.string().min(1), png: sha256 }),
+	z.strictObject({ fluid: z.string().min(1), gap: IconGap }),
+]);

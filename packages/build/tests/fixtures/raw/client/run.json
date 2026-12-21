@@ -12,7 +12,13 @@
   "finishedAt": "2026-12-20T00:09:00Z",
   "status": "ok",
   "collectors": [
-    { "id": "mods", "status": "complete", "rows": 4, "ms": 1, "notes": [] },
+    {
+      "id": "mods",
+      "status": "complete",
+      "rows": 4,
+      "ms": 1,
+      "notes": []
+    },
     {
       "id": "nei-items",
       "status": "complete",
@@ -20,7 +26,13 @@
       "ms": 3,
       "notes": []
     },
-    { "id": "names", "status": "complete", "rows": 7, "ms": 2, "notes": [] },
+    {
+      "id": "names",
+      "status": "complete",
+      "rows": 7,
+      "ms": 2,
+      "notes": []
+    },
     {
       "id": "nei-pages",
       "status": "complete",
@@ -34,6 +46,41 @@
       "rows": 8,
       "ms": 9,
       "notes": ["page craftingstation: per-item reading hit its 480 s limit"]
+    },
+    {
+      "id": "tooltips",
+      "status": "complete",
+      "rows": 0,
+      "ms": 0,
+      "notes": []
+    },
+    {
+      "id": "blocks",
+      "status": "complete",
+      "rows": 0,
+      "ms": 0,
+      "notes": []
+    },
+    {
+      "id": "structures",
+      "status": "complete",
+      "rows": 0,
+      "ms": 0,
+      "notes": []
+    },
+    {
+      "id": "icons",
+      "status": "complete",
+      "rows": 0,
+      "ms": 0,
+      "notes": []
+    },
+    {
+      "id": "fluid-icons",
+      "status": "complete",
+      "rows": 0,
+      "ms": 0,
+      "notes": []
     }
   ]
 }

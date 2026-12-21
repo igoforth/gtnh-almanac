@@ -1,8 +1,12 @@
 import type { z } from "zod";
 import {
+	BlockRecord,
+	ChiselRecord,
 	CraftingRecord,
+	FluidIconRecord,
 	FluidRecord,
 	GtRecord,
+	IconRecord,
 	ModRecord,
 	NameRecord,
 	NeiItemRecord,
@@ -10,6 +14,8 @@ import {
 	NeiRecipeRecord,
 	OreRecord,
 	SmeltingRecord,
+	StructureRecord,
+	TooltipRecord,
 } from "./collectors.ts";
 
 export * from "./collectors.ts";
@@ -36,6 +42,12 @@ export const RAW_COLLECTORS = {
 	names: { record: NameRecord, perLanguage: true },
 	"nei-pages": { record: NeiPageRecord },
 	"nei-recipes": { record: NeiRecipeRecord },
+	chisel: { record: ChiselRecord },
+	tooltips: { record: TooltipRecord, perLanguage: true },
+	blocks: { record: BlockRecord },
+	structures: { record: StructureRecord },
+	icons: { record: IconRecord },
+	"fluid-icons": { record: FluidIconRecord },
 } as const satisfies Record<string, RawCollector>;
 
 export type RawCollectorId = keyof typeof RAW_COLLECTORS;

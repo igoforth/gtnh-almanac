@@ -59,9 +59,13 @@ describe("raw record schemas", () => {
 	it("list a schema for every collector the builder reads", () => {
 		expect(Object.keys(raw.RAW_COLLECTORS).sort()).toEqual(
 			[
+				"blocks",
+				"chisel",
 				"crafting",
+				"fluid-icons",
 				"fluids",
 				"gregtech-maps",
+				"icons",
 				"mods",
 				"names",
 				"nei-items",
@@ -69,6 +73,8 @@ describe("raw record schemas", () => {
 				"nei-recipes",
 				"oredict",
 				"smelting",
+				"structures",
+				"tooltips",
 			].sort(),
 		);
 	});

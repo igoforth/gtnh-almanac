@@ -3,7 +3,9 @@
     "sides": ["server"],
     "collectorMods": {
       "gregtech-maps": "gregtech",
-      "nei-*": "NotEnoughItems"
+      "nei-*": "NotEnoughItems",
+      "chisel": "chisel",
+      "structures": "structurelib"
     },
     "partialTolerant": []
   },

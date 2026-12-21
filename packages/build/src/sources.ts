@@ -33,6 +33,16 @@ export const SOURCES: readonly Source[] = [
 		side: "client",
 		collector: "nei-recipes",
 	},
+	{ domain: "Chisel groups", side: "server", collector: "chisel" },
+	{
+		domain: "tooltips (plain/Shift/Ctrl)",
+		side: "client",
+		collector: "tooltips",
+	},
+	{ domain: "block colours", side: "client", collector: "blocks" },
+	{ domain: "multiblock structures", side: "client", collector: "structures" },
+	{ domain: "item icons", side: "client", collector: "icons" },
+	{ domain: "fluid icons", side: "client", collector: "fluid-icons" },
 ];
 
 /**

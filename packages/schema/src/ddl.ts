@@ -116,6 +116,48 @@ CREATE TABLE slots (
   PRIMARY KEY (recipe, side, slot)
 ) STRICT, WITHOUT ROWID;
 
+-- M5 (DESIGN §5.3): client and Chisel data. Additive, so user_version stays.
+CREATE TABLE tooltips (
+  subject INTEGER NOT NULL REFERENCES subjects (id),
+  lang TEXT NOT NULL,
+  mode TEXT NOT NULL CHECK (mode IN ('plain', 'shift', 'ctrl')),
+  lines TEXT NOT NULL CHECK (json_valid(lines)),        -- JSON array of strings, top to bottom
+  PRIMARY KEY (subject, lang, mode)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE structures (
+  controller INTEGER NOT NULL REFERENCES subjects (id),
+  tiers TEXT NOT NULL CHECK (json_valid(tiers)),        -- JSON array of the tiers this structure covers
+  max_tier INTEGER NOT NULL,
+  size TEXT NOT NULL CHECK (json_valid(size)),          -- [x, y, z]
+  origin TEXT NOT NULL CHECK (json_valid(origin)),      -- the controller's position in the box
+  facing TEXT NOT NULL,
+  palette TEXT NOT NULL CHECK (json_valid(palette)),    -- JSON array of item keys; entry 0 is air
+  runs TEXT NOT NULL CHECK (json_valid(runs)),          -- [paletteIndex, count, …] over (y * sz + z) * sx + x
+  PRIMARY KEY (controller, tiers)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE carving_groups (
+  grp TEXT PRIMARY KEY,
+  ore TEXT
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE carving_members (
+  grp TEXT NOT NULL REFERENCES carving_groups (grp),
+  subject INTEGER NOT NULL REFERENCES subjects (id),
+  PRIMARY KEY (grp, subject)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE blocks (
+  subject INTEGER PRIMARY KEY REFERENCES subjects (id),
+  color INTEGER NOT NULL,                               -- average side colour, 0xRRGGBB
+  color_top INTEGER,                                    -- top colour when it differs
+  light INTEGER NOT NULL,
+  falls INTEGER NOT NULL,
+  texture TEXT NOT NULL,
+  texture_top TEXT
+) STRICT;
+
 CREATE VIEW item_view AS
   SELECT s.key AS item, i.registry, i.meta, i.mod_id, i.in_nei, n.name AS name_en
   FROM items i JOIN subjects s ON s.id = i.subject
@@ -147,5 +189,26 @@ CREATE TABLE recipe_changes (
 CREATE TABLE item_changes (
   change TEXT NOT NULL CHECK (change IN ('added', 'removed')),
   item TEXT PRIMARY KEY
+) STRICT, WITHOUT ROWID;
+`;
+
+/** `images.sqlite` (DESIGN §5.4): keyed by text, so it stands alone next to any `data.sqlite` of the same build. */
+export const IMAGES_DDL = `${header}
+CREATE TABLE dataset (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID;
+CREATE TABLE images (sha256 TEXT PRIMARY KEY, png BLOB NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL) STRICT, WITHOUT ROWID;
+CREATE TABLE icons (
+  kind TEXT NOT NULL CHECK (kind IN ('item', 'stack', 'fluid')), key TEXT NOT NULL,
+  image TEXT NOT NULL REFERENCES images (sha256),
+  PRIMARY KEY (kind, key)
+) STRICT, WITHOUT ROWID;
+CREATE TABLE icon_gaps (
+  kind TEXT NOT NULL, key TEXT NOT NULL,
+  reason TEXT NOT NULL CHECK (reason IN ('blank', 'magenta', 'checkerboard', 'error')),
+  PRIMARY KEY (kind, key)
+) STRICT, WITHOUT ROWID;
+CREATE TABLE block_textures (
+  texture TEXT PRIMARY KEY,
+  image TEXT NOT NULL REFERENCES images (sha256),
+  frames INTEGER NOT NULL DEFAULT 1
 ) STRICT, WITHOUT ROWID;
 `;

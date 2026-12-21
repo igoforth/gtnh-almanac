@@ -90,7 +90,7 @@ describe("the fixture against itself", () => {
 	it("judges only the sides in the thresholds, and names the others", () => {
 		const g1 = gateOf(gates(fixture), "G1");
 		expect(g1.summary).toBe(
-			"server: 6 collectors, 6 complete, 0 partial, 0 absent, 0 failed",
+			"server: 7 collectors, 7 complete, 0 partial, 0 absent, 0 failed",
 		);
 		expect(g1.details).toContain("not judged (not in G1 sides): client");
 	});

@@ -352,7 +352,7 @@ describe("the fixture build", () => {
 			collector: "nei-recipes",
 			status: "partial",
 		});
-		expect(rows.length).toBe(11);
+		expect(rows.length).toBe(17);
 		expect(
 			JSON.parse(await readFile(join(out, "report.json"), "utf8")).contentHash,
 		).toBe(report.contentHash);

@@ -12,9 +12,27 @@
   "finishedAt": "2026-12-20T00:01:00Z",
   "status": "ok",
   "collectors": [
-    { "id": "mods", "status": "complete", "rows": 3, "ms": 1, "notes": [] },
-    { "id": "fluids", "status": "complete", "rows": 3, "ms": 1, "notes": [] },
-    { "id": "oredict", "status": "complete", "rows": 5, "ms": 1, "notes": [] },
+    {
+      "id": "mods",
+      "status": "complete",
+      "rows": 3,
+      "ms": 1,
+      "notes": []
+    },
+    {
+      "id": "fluids",
+      "status": "complete",
+      "rows": 3,
+      "ms": 1,
+      "notes": []
+    },
+    {
+      "id": "oredict",
+      "status": "complete",
+      "rows": 5,
+      "ms": 1,
+      "notes": []
+    },
     {
       "id": "gregtech-maps",
       "status": "complete",
@@ -22,7 +40,26 @@
       "ms": 5,
       "notes": ["skipped 1 recipe with mEnabled false or mDuration < 0"]
     },
-    { "id": "crafting", "status": "complete", "rows": 3, "ms": 1, "notes": [] },
-    { "id": "smelting", "status": "complete", "rows": 1, "ms": 1, "notes": [] }
+    {
+      "id": "crafting",
+      "status": "complete",
+      "rows": 3,
+      "ms": 1,
+      "notes": []
+    },
+    {
+      "id": "smelting",
+      "status": "complete",
+      "rows": 1,
+      "ms": 1,
+      "notes": []
+    },
+    {
+      "id": "chisel",
+      "status": "complete",
+      "rows": 0,
+      "ms": 0,
+      "notes": []
+    }
   ]
 }
