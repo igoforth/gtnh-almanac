@@ -12,6 +12,7 @@ import {
 } from "@gtnh-almanac/schema";
 import { z } from "zod";
 import aliasData from "../data/category-aliases.json" with { type: "json" };
+import rotatingData from "../data/rotating-examples.json" with { type: "json" };
 import unorderedData from "../data/unordered-outputs.json" with {
 	type: "json",
 };
@@ -70,6 +71,36 @@ const UNORDERED_OUTPUTS = new Set(
 		})
 		.parse(unorderedData)
 		.maps.map((m) => m.id),
+);
+
+/**
+ * Slots where an NEI page draws the current entry of a rotating list instead of a part of the recipe, by handler
+ * class, as `<side>/<index in the raw list>`. The entry depends on the clock, so these slots are left out
+ * (DESIGN §6.4).
+ */
+const ROTATING_EXAMPLES = new Map(
+	z
+		.strictObject({
+			pages: z.array(
+				z.strictObject({
+					handlerClass: z.string().min(1),
+					slots: z
+						.array(
+							z.strictObject({
+								side: z.enum(["in", "out", "other"]),
+								index: z.int().min(0),
+							}),
+						)
+						.min(1),
+					reason: z.string().min(1),
+				}),
+			),
+		})
+		.parse(rotatingData)
+		.pages.map((p) => [
+			p.handlerClass,
+			new Set(p.slots.map((s) => `${s.side}/${s.index}`)),
+		]),
 );
 
 /** The canonical GT map id for a native spelling in `release` (DESIGN §6.3). */
@@ -541,8 +572,30 @@ export async function collect(rawDir: string): Promise<Collected> {
 		}
 	});
 	const gridPages = new Set(own.filter((p) => p.grid).map((p) => p.index));
+	const rotating = new Map(
+		own.flatMap((p) => {
+			const slots = ROTATING_EXAMPLES.get(p.handlerClass);
+			return slots === undefined ? [] : [[p.index, slots] as const];
+		}),
+	);
+	let rotatingSlots = 0;
 	let orphanRecipes = 0;
-	for (const r of await read(client, "nei-recipes")) {
+	for (const recipe of await read(client, "nei-recipes")) {
+		let r = recipe;
+		const examples = rotating.get(r.page);
+		if (examples !== undefined) {
+			const kept = <T>(side: "in" | "out" | "other", slots: readonly T[]) => {
+				const rest = slots.filter((_, i) => !examples.has(`${side}/${i}`));
+				rotatingSlots += slots.length - rest.length;
+				return rest;
+			};
+			r = {
+				...r,
+				in: kept("in", r.in),
+				out: kept("out", r.out),
+				other: kept("other", r.other),
+			};
+		}
 		const category = pageCategory.get(r.page);
 		if (category === undefined) {
 			const family = crossCheckPage.get(r.page);
@@ -580,6 +633,10 @@ export async function collect(rawDir: string): Promise<Collected> {
 			],
 		);
 	}
+	if (rotatingSlots > 0)
+		out.notes.push(
+			`nei-recipes: ${rotatingSlots} slots showing a rotating example left out`,
+		);
 	if (orphanRecipes > 0)
 		out.notes.push(
 			`nei-recipes: ${orphanRecipes} recipes name a page that nei-pages does not list`,

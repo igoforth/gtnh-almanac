@@ -1,6 +1,6 @@
 {"page":0,"in":[{"i":{"any":[{"r":"gregtech:gt.metaitem.01","m":17032,"n":1},{"r":"IC2:itemPlates","m":4,"n":1}],"n":4}},{"i":{"f":"molten.steel","l":144}}],"out":[{"i":{"r":"gregtech:gt.metaitem.01","m":32500,"n":1}}],"other":[],"eut":30,"ticks":200}
 {"page":1,"in":[{"i":{"r":"minecraft:planks","m":0,"n":1},"grid":0},{"i":{"r":"minecraft:planks","m":0,"n":1},"grid":4}],"out":[{"i":{"r":"minecraft:stick","m":0,"n":4}}],"other":[]}
-{"page":2,"in":[{"i":{"any":[{"r":"minecraft:coal","m":0,"n":1},{"r":"minecraft:coal","m":1,"n":1}],"n":1}}],"out":[],"other":[{"i":{"r":"minecraft:furnace","m":0,"n":1}}]}
+{"page":2,"in":[{"i":{"r":"minecraft:iron_ore","m":0,"n":1}}],"out":[{"i":{"r":"minecraft:iron_ingot","m":0,"n":1}}],"other":[{"i":{"any":[{"r":"minecraft:coal","m":0,"n":1},{"r":"minecraft:coal","m":1,"n":1}],"n":1}}]}
 {"page":3,"in":[{"i":{"r":"minecraft:iron_ore","m":0,"n":1}}],"out":[{"i":{"r":"example:dust","m":2032,"n":2}},{"i":{"r":"minecraft:cobblestone","m":0,"n":1},"chance":1000}],"other":[]}
 {"page":3,"in":[{"i":{"r":"minecraft:iron_ore","m":0,"n":1}}],"out":[{"i":{"r":"minecraft:cobblestone","m":0,"n":1},"chance":1000},{"i":{"r":"example:dust","m":2032,"n":2}}],"other":[]}
 {"page":4,"in":[{"i":{"r":"minecraft:iron_ore","m":0,"n":1}}],"out":[{"i":{"r":"example:dust","m":2032,"n":3}}],"other":[]}

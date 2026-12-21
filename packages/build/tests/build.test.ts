@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { type BuildReport, buildRelease } from "../src/build.ts";
 import { canonicalMapId } from "../src/collect.ts";
 import { SOURCES } from "../src/sources.ts";
-import { FIXTURE_RAW, tempDir } from "./helpers.ts";
+import { copyFixture, FIXTURE_RAW, tempDir } from "./helpers.ts";
 
 let out: string;
 let report: BuildReport;
@@ -256,6 +256,42 @@ describe("the fixture build", () => {
 			["out", 0, "example:dust@2032"],
 			["out", 1, "minecraft:cobblestone@0"],
 		]);
+	});
+
+	it("leaves out the slots where a page shows a rotating example, so a later capture is the same recipe", async () => {
+		const [fuel] = recipesIn(
+			"nei:codechicken.nei.recipe.FuelRecipeHandler/fuel",
+		);
+		expect(slotsOf(fuel?.key as string).map((s) => [s.side, s.kind])).toEqual([
+			["other", "choice"],
+		]);
+		expect(report.notes).toContain(
+			"nei-recipes: 2 slots showing a rotating example left out",
+		);
+
+		const later = await copyFixture((file, lines) =>
+			file !== "client/nei-recipes.jsonl"
+				? lines
+				: lines.map((line) => {
+						const r = JSON.parse(line);
+						if (r.page !== 2) return line;
+						const cobble = { i: { r: "minecraft:cobblestone", m: 0, n: 1 } };
+						return JSON.stringify({ ...r, in: [cobble], out: [cobble] });
+					}),
+		);
+		const outDir = await tempDir("rotated");
+		await buildRelease({
+			rawDir: later,
+			outDir,
+			dataset: { channel: "stable" },
+		});
+		const rotated = new DatabaseSync(join(outDir, "data.sqlite"), {
+			readOnly: true,
+		});
+		expect(
+			rotated.prepare("SELECT key FROM recipes ORDER BY key").all(),
+		).toEqual(db.prepare("SELECT key FROM recipes ORDER BY key").all());
+		rotated.close();
 	});
 
 	it("keeps NEI grid positions and numbers the rest from 9", () => {

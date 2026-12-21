@@ -1,0 +1,58 @@
+{
+  "pages": [
+    {
+      "handlerClass": "codechicken.nei.recipe.FuelRecipeHandler",
+      "slots": [
+        {
+          "side": "in",
+          "index": 0
+        },
+        {
+          "side": "out",
+          "index": 0
+        }
+      ],
+      "reason": "The page lists fuels, in `other`; NEI draws the current entry of the rotating smelting list beside each one, so its input and output say nothing about the fuel (2.8.0-2.9.3, checked 2026-12-21)"
+    },
+    {
+      "handlerClass": "ganymedes01.etfuturum.compat.nei.BlastFurnaceRecipeHandler",
+      "slots": [
+        {
+          "side": "other",
+          "index": 0
+        }
+      ],
+      "reason": "NEI shows the current entry of a rotating fuel list here, the same item on every recipe of the page; the list position depends on the clock (2.8.0-2.9.3, checked 2026-12-21)"
+    },
+    {
+      "handlerClass": "ganymedes01.etfuturum.compat.nei.SmokerRecipeHandler",
+      "slots": [
+        {
+          "side": "other",
+          "index": 0
+        }
+      ],
+      "reason": "NEI shows the current entry of a rotating fuel list here, the same item on every recipe of the page; the list position depends on the clock (2.8.0-2.9.3, checked 2026-12-21)"
+    },
+    {
+      "handlerClass": "tonius.neiintegration.mods.railcraft.RecipeHandlerBlastFurnace",
+      "slots": [
+        {
+          "side": "other",
+          "index": 0
+        }
+      ],
+      "reason": "NEI shows the current entry of a rotating fuel list here, the same item on every recipe of the page; the list position depends on the clock (2.8.0-2.9.3, checked 2026-12-21)"
+    },
+    {
+      "handlerClass": "alkalus.main.nei.NEI_Handler_Oven",
+      "slots": [
+        {
+          "side": "other",
+          "index": 0
+        }
+      ],
+      "reason": "NEI shows the current entry of a rotating fuel list here, the same item on every recipe of the page; the list position depends on the clock (2.8.0-2.9.3, checked 2026-12-21). The later `other` slots are the oven's by-product and jars, and stay"
+    }
+  ]
+}
