@@ -10,6 +10,9 @@ import {
 } from "@gtnh-almanac/schema";
 import { z } from "zod";
 import aliasData from "../data/category-aliases.json" with { type: "json" };
+import unorderedData from "../data/unordered-outputs.json" with {
+	type: "json",
+};
 import { Model, nbtOf } from "./model.ts";
 import { type RawSideInput, readCollector, readSide } from "./raw.ts";
 import { expectedCollectors, REGISTRY_NEI_HANDLERS } from "./sources.ts";
@@ -29,6 +32,21 @@ const Aliases = z.strictObject({
 	),
 });
 const ALIASES = Aliases.parse(aliasData).aliases;
+
+/**
+ * GT maps whose output order the game does not keep stable from one export to the next. Their outputs are
+ * sorted like an NEI page's (DESIGN §6.4); every other registry family keeps the game's order.
+ */
+const UNORDERED_OUTPUTS = new Set(
+	z
+		.strictObject({
+			maps: z.array(
+				z.strictObject({ id: z.string().min(1), reason: z.string().min(1) }),
+			),
+		})
+		.parse(unorderedData)
+		.maps.map((m) => m.id),
+);
 
 /** The canonical GT map id for a native spelling in `release` (DESIGN §6.3). */
 export function canonicalMapId(native: string, release: string): string {
@@ -288,7 +306,12 @@ export async function collect(rawDir: string): Promise<Collected> {
 				displayOnly: r.fake,
 				hidden: r.hidden,
 			},
-			[...model.orderedSlots("in", r.in), ...model.orderedSlots("out", r.out)],
+			[
+				...model.orderedSlots("in", r.in),
+				...(UNORDERED_OUTPUTS.has(canonicalMapId(r.map, release))
+					? model.sortedSlots("out", r.out)
+					: model.orderedSlots("out", r.out)),
+			],
 		);
 	}
 

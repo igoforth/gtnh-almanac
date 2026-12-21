@@ -100,6 +100,9 @@ export async function runExport(id: string, o: ExportOptions): Promise<void> {
 		`| ore names | ${report.counts.subjects.ore ?? 0} |`,
 		`| fluids | ${report.counts.subjects.fluid ?? 0} |`,
 		`| content hash | \`${report.contentHash.slice(0, 16)}\` |`,
+		`| table hashes | ${Object.entries(report.tableHashes)
+			.map(([t, h]) => `${t} \`${h.slice(0, 8)}\``)
+			.join(", ")} |`,
 		"",
 		...(run.success
 			? [

@@ -1,0 +1,16 @@
+{
+  "maps": [
+    {
+      "id": "gt.recipe.eyeofharmony",
+      "reason": "2.9.3: the output order of all 43 recipes changed between two exports of the same pack (checked 2026-12-20)"
+    },
+    {
+      "id": "gt.recipe.centrifuge",
+      "reason": "2.9.3: the output order of 35 recipes changed between two exports of the same pack (checked 2026-12-20)"
+    },
+    {
+      "id": "gt.recipe.multicentrifuge",
+      "reason": "2.9.3: the output order of 35 recipes changed between two exports of the same pack (checked 2026-12-20)"
+    }
+  ]
+}

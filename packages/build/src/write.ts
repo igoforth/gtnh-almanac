@@ -7,7 +7,7 @@ import {
 	DATA_DDL_LATE,
 	subjectRef,
 } from "@gtnh-almanac/schema";
-import { contentHash } from "./dump.ts";
+import { type ContentHashes, contentHashes } from "./dump.ts";
 import type { Model } from "./model.ts";
 
 const bit = (value: boolean) => (value ? 1 : 0);
@@ -17,7 +17,7 @@ const byKey = <T>(map: ReadonlyMap<string, T>) =>
 	[...map.entries()].sort(([a], [b]) => compareStrings(a, b));
 
 export interface WriteResult {
-	contentHash: string;
+	hashes: ContentHashes;
 	/** Problems `PRAGMA foreign_key_check` and `integrity_check` found; empty for a sound file. */
 	integrity: string[];
 }
@@ -203,10 +203,10 @@ export async function writeData(
 	for (const row of searchRows) search(...row);
 	db.exec("COMMIT");
 
-	const hash = contentHash(db);
+	const hashes = contentHashes(db);
 	const datasetRow = insert("INSERT INTO dataset VALUES (?, ?)");
 	for (const [key, value] of byKey(
-		new Map([...dataset, ["content_hash", hash]]),
+		new Map([...dataset, ["content_hash", hashes.total]]),
 	))
 		datasetRow(key, value);
 
@@ -225,5 +225,5 @@ export async function writeData(
 	await rm(outPath, { force: true });
 	db.prepare("VACUUM INTO ?").run(outPath);
 	db.close();
-	return { contentHash: hash, integrity };
+	return { hashes, integrity };
 }

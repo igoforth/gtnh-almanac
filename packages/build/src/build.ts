@@ -16,6 +16,8 @@ export interface BuildOptions {
 export interface BuildReport {
 	release: string;
 	contentHash: string;
+	/** sha256 per content table, for comparing builds (DESIGN §5.7). */
+	tableHashes: Record<string, string>;
 	counts: {
 		subjects: Record<string, number>;
 		items: number;
@@ -85,7 +87,8 @@ export async function buildRelease({
 	}
 	const report: BuildReport = {
 		release: collected.release,
-		contentHash: written.contentHash,
+		contentHash: written.hashes.total,
+		tableHashes: written.hashes.tables,
 		counts: {
 			subjects: Object.fromEntries(Object.entries(subjects).sort()),
 			items: model.items.size,

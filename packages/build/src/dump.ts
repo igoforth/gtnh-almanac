@@ -97,9 +97,23 @@ export function* dumpLines(
 	}
 }
 
-/** `content_hash`: the sha256 of the canonical dump, one line per row (DESIGN §5.7). */
-export function contentHash(db: DatabaseSync): string {
-	const hash = createHash("sha256");
-	for (const line of dumpLines(db)) hash.update(`${line}\n`, "utf8");
-	return hash.digest("hex");
+export interface ContentHashes {
+	/** `content_hash`: the sha256 of the canonical dump, one line per row (DESIGN §5.7). */
+	total: string;
+	/** The same over each table's lines alone, so two builds that differ can be compared table by table. */
+	tables: Record<string, string>;
+}
+
+export function contentHashes(db: DatabaseSync): ContentHashes {
+	const total = createHash("sha256");
+	const tables: Record<string, string> = {};
+	for (const { table } of DUMP_TABLES) {
+		const hash = createHash("sha256");
+		for (const line of dumpLines(db, table)) {
+			total.update(`${line}\n`, "utf8");
+			hash.update(`${line}\n`, "utf8");
+		}
+		tables[table] = hash.digest("hex");
+	}
+	return { total: total.digest("hex"), tables };
 }

@@ -1,5 +1,5 @@
 export { type BuildOptions, type BuildReport, buildRelease } from "./build.ts";
-export { contentHash, dumpLines } from "./dump.ts";
+export { type ContentHashes, contentHashes, dumpLines } from "./dump.ts";
 export {
 	type BuildKeys,
 	type Changes,
