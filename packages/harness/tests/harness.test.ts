@@ -28,9 +28,22 @@ done
 		});
 	});
 
+	it("takes the program arguments after an argument file that names the jar itself (2.4.0–2.5.1)", () => {
+		expect(
+			parseStartScript(
+				"   java -Xms6G -Xmx6G -Dfml.readTimeout=180 @java9args.txt nogui\n",
+			),
+		).toEqual({
+			properties: ["-Dfml.readTimeout=180"],
+			argFiles: ["@java9args.txt"],
+			jar: null,
+			args: ["nogui"],
+		});
+	});
+
 	it("fails when there is no java line", () => {
 		expect(() => parseStartScript("echo hi\n")).toThrow(
-			/no `java … -jar …` line/,
+			/no `java … -jar …` or/,
 		);
 	});
 });

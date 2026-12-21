@@ -23,30 +23,37 @@ import {
 	waitForMarker,
 } from "./supervise.ts";
 
-/** The java line of the pack's own `startserver-java9.sh`: its argument file, jar, properties and program arguments. */
+/**
+ * The java line of the pack's own `startserver-java9.sh`: its argument file, jar, properties and program arguments.
+ * `jar` is null when the argument file itself ends in `-jar <jar>`, as in 2.4.0–2.5.1.
+ */
 export interface StartLine {
 	properties: string[];
 	argFiles: string[];
-	jar: string;
+	jar: string | null;
 	args: string[];
 }
 
 export function parseStartScript(script: string): StartLine {
 	const line = script
 		.split("\n")
-		.find((l) => /^\s*java\s/.test(l) && l.includes(" -jar "));
+		.find((l) => /^\s*java\s/.test(l) && /\s(-jar\s|@)/.test(l));
 	if (line === undefined)
-		throw new Error("the start script has no `java … -jar …` line");
+		throw new Error(
+			"the start script has no `java … -jar …` or `java … @<file> …` line",
+		);
 	const words = line.trim().split(/\s+/).slice(1);
 	const jarAt = words.indexOf("-jar");
-	const jar = words[jarAt + 1];
+	const jar = jarAt < 0 ? null : words[jarAt + 1];
 	if (jar === undefined) throw new Error("the start script's -jar has no jar");
-	const before = words.slice(0, jarAt);
+	const argsAt =
+		jarAt < 0 ? words.findLastIndex((w) => w.startsWith("@")) + 1 : jarAt + 2;
+	const before = words.slice(0, jarAt < 0 ? argsAt : jarAt);
 	return {
 		properties: before.filter((w) => w.startsWith("-D")),
 		argFiles: before.filter((w) => w.startsWith("@")),
 		jar,
-		args: words.slice(jarAt + 2),
+		args: words.slice(argsAt),
 	};
 }
 
@@ -149,8 +156,7 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
 		`-Dalmanac.release=${o.release}`,
 		`-Dalmanac.exporterTree=${o.exporterTree}`,
 		...start.argFiles,
-		"-jar",
-		start.jar,
+		...(start.jar === null ? [] : ["-jar", start.jar]),
 		...start.args,
 	];
 	await mkdir(dirname(o.logPath), { recursive: true });

@@ -563,7 +563,7 @@ Packs use only the Java 17+ zips. The exporter builds with JDK 25 to Java 8 byte
 
 1. Write `eula.txt` (`eula=true`). Write `server.properties` with `online-mode=false`, a free `server-port`, `level-type=FLAT` and `generate-structures=false` to shorten world generation (unverified that GTNH's world providers honour FLAT), `difficulty=0`, `spawn-monsters=false`, `view-distance=4` and `white-list=false`. Write `usernamecache.json` with the client's account: Hodgepodge before 2.7.0 refuses an offline login by a name that Forge's cache lacks, which kept the client of 2.6.0 and 2.6.1 out (checked 2026-12-21).
 2. Remove other copies of the exporter from `mods/` and copy in the jar.
-3. Take the jar and the `@java9args.txt` argument file from the pack's own `startserver-java9.sh`, so each release launches the way it ships. Launch `java -Xms2G -Xmx5G [jdk25 flags] @java9args.txt -Dalmanac.out=… -Dalmanac.release=… -Dalmanac.exporterTree=… -jar <jar> nogui` with stdin piped.
+3. Take the jar and the `@java9args.txt` argument file from the pack's own `startserver-java9.sh`, so each release launches the way it ships. Launch `java -Xms2G -Xmx5G [jdk25 flags] @java9args.txt -Dalmanac.out=… -Dalmanac.release=… -Dalmanac.exporterTree=… -jar <jar> nogui` with stdin piped. In 2.4.0–2.5.1 the argument file itself ends in `-jar <jar>`, so the command adds none.
 4. Wait for `server/ready`, then `server/done` (server collectors), and keep it up until the client side finishes. Then write `stop` to stdin.
 
 ### 11.4 Client
