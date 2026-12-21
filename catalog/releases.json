@@ -8,7 +8,7 @@
     "maxJava": 20,
     "jdk": 17,
     "status": "pending",
-    "reason": "older than enabledFrom 2.9.0; waits for its GT API era adapter",
+    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.4.0_Server_Java_17-20.zip",
       "size": 372548743,
@@ -32,7 +32,7 @@
     "maxJava": 20,
     "jdk": 17,
     "status": "pending",
-    "reason": "older than enabledFrom 2.9.0; waits for its GT API era adapter",
+    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/betas/GT_New_Horizons_2.4.1_Server_Java_17-20.zip",
       "size": null,
@@ -104,7 +104,7 @@
     "maxJava": 21,
     "jdk": 21,
     "status": "pending",
-    "reason": "older than enabledFrom 2.9.0; waits for its GT API era adapter",
+    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.5.0_Server_Java_17-21.zip",
       "size": null,
@@ -128,7 +128,7 @@
     "maxJava": 21,
     "jdk": 21,
     "status": "pending",
-    "reason": "older than enabledFrom 2.9.0; waits for its GT API era adapter",
+    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.5.1_Server_Java_17-21.zip",
       "size": null,
@@ -224,7 +224,7 @@
     "maxJava": 21,
     "jdk": 21,
     "status": "pending",
-    "reason": "older than enabledFrom 2.9.0; waits for its GT API era adapter",
+    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.6.0_Server_Java_17-21.zip",
       "size": null,
@@ -248,7 +248,7 @@
     "maxJava": 21,
     "jdk": 21,
     "status": "pending",
-    "reason": "older than enabledFrom 2.9.0; waits for its GT API era adapter",
+    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.6.1_Server_Java_17-21.zip",
       "size": 413202297,
@@ -440,7 +440,7 @@
     "maxJava": 21,
     "jdk": 21,
     "status": "pending",
-    "reason": "older than enabledFrom 2.9.0; waits for its GT API era adapter",
+    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.7.0_Server_Java_17-21.zip",
       "size": null,
@@ -464,7 +464,7 @@
     "maxJava": 21,
     "jdk": 21,
     "status": "pending",
-    "reason": "older than enabledFrom 2.9.0; waits for its GT API era adapter",
+    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.7.1_Server_Java_17-21.zip",
       "size": null,
@@ -488,7 +488,7 @@
     "maxJava": 21,
     "jdk": 21,
     "status": "pending",
-    "reason": "older than enabledFrom 2.9.0; waits for its GT API era adapter",
+    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.7.2_Server_Java_17-21.zip",
       "size": null,
@@ -512,7 +512,7 @@
     "maxJava": 21,
     "jdk": 21,
     "status": "pending",
-    "reason": "older than enabledFrom 2.9.0; waits for its GT API era adapter",
+    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.7.3_Server_Java_17-21.zip",
       "size": null,
@@ -536,7 +536,7 @@
     "maxJava": 21,
     "jdk": 21,
     "status": "pending",
-    "reason": "older than enabledFrom 2.9.0; waits for its GT API era adapter",
+    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.7.4_Server_Java_17-21.zip",
       "size": 442694842,
@@ -703,17 +703,17 @@
     "date": "2025-09-27",
     "maxJava": 25,
     "jdk": 25,
-    "status": "pending",
-    "reason": "older than enabledFrom 2.9.0; waits for its GT API era adapter",
+    "status": "active",
+    "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.8.0_Server_Java_17-25.zip",
-      "size": null,
-      "sha256": null
+      "size": 444114329,
+      "sha256": "da1a7869b060ac51dc5b09781867a988814948b9ac80fb1b32fd287e18fea8b4"
     },
     "client": {
       "url": "https://downloads.gtnewhorizons.com/Multi_mc_downloads/GT_New_Horizons_2.8.0_Java_17-25.zip",
-      "size": null,
-      "sha256": null
+      "size": 598142056,
+      "sha256": "f62f7910b33f07ecd20fd69d41dd435a010e866fb223966945bd758e707ba310"
     },
     "manifest": null,
     "translations": null,
@@ -727,17 +727,17 @@
     "date": "2025-10-20",
     "maxJava": 25,
     "jdk": 25,
-    "status": "pending",
-    "reason": "older than enabledFrom 2.9.0; waits for its GT API era adapter",
+    "status": "active",
+    "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.8.1_Server_Java_17-25.zip",
-      "size": null,
-      "sha256": null
+      "size": 444127778,
+      "sha256": "c8353689543e36913ef1901b6e7626df75778b821295a5641a8cf3312a3c9f7f"
     },
     "client": {
       "url": "https://downloads.gtnewhorizons.com/Multi_mc_downloads/GT_New_Horizons_2.8.1_Java_17-25.zip",
-      "size": null,
-      "sha256": null
+      "size": 598494082,
+      "sha256": "5d9772823802979f294b162eb3120ec7a8dcb54797324fa34fb2d24f7c38d6c3"
     },
     "manifest": null,
     "translations": null,
@@ -751,17 +751,17 @@
     "date": "2025-12-07",
     "maxJava": 25,
     "jdk": 25,
-    "status": "pending",
-    "reason": "older than enabledFrom 2.9.0; waits for its GT API era adapter",
+    "status": "active",
+    "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.8.2_Server_Java_17-25.zip",
-      "size": null,
-      "sha256": null
+      "size": 441093786,
+      "sha256": "8a246a9b2792e61b99c85483cb7aaeb08d667e70a42bfdcc067504f4e65aeb2c"
     },
     "client": {
       "url": "https://downloads.gtnewhorizons.com/Multi_mc_downloads/GT_New_Horizons_2.8.2_Java_17-25.zip",
-      "size": null,
-      "sha256": null
+      "size": 595544389,
+      "sha256": "8b4cd98700b33a380aa6ea5680c51fdbbce3b0b13ba216ab031fd2430df02c8c"
     },
     "manifest": null,
     "translations": null,
@@ -775,17 +775,17 @@
     "date": "2025-12-12",
     "maxJava": 25,
     "jdk": 25,
-    "status": "pending",
-    "reason": "older than enabledFrom 2.9.0; waits for its GT API era adapter",
+    "status": "active",
+    "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.8.3_Server_Java_17-25.zip",
-      "size": null,
-      "sha256": null
+      "size": 441127377,
+      "sha256": "48f26d806bdee9cf91c0053bd5cc538ba8ea2fe6c0e2dfb57f7fb1bce16caa7f"
     },
     "client": {
       "url": "https://downloads.gtnewhorizons.com/Multi_mc_downloads/GT_New_Horizons_2.8.3_Java_17-25.zip",
-      "size": null,
-      "sha256": null
+      "size": 595603361,
+      "sha256": "e82cd1d46fcd12e218bc1b7cf60789b89607242848b8388cf832af1b2e3bd4f6"
     },
     "manifest": null,
     "translations": null,
@@ -799,8 +799,8 @@
     "date": "2025-12-23",
     "maxJava": 25,
     "jdk": 25,
-    "status": "pending",
-    "reason": "older than enabledFrom 2.9.0; waits for its GT API era adapter",
+    "status": "active",
+    "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.8.4_Server_Java_17-25.zip",
       "size": 441093161,

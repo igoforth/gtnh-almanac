@@ -1,5 +1,5 @@
 {
-  "enabledFrom": "2.9.0",
+  "enabledFrom": "2.8.0",
   "releases": {
     "2.5.0-rc-1": {
       "server": "https://downloads.gtnewhorizons.com/ServerPacks/betas/GT_New_Horizons_2.5.0-RC-1_Server_Java_17-21.zip",
