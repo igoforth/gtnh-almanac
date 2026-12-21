@@ -10,6 +10,8 @@ import {
 	runGates,
 } from "@gtnh-almanac/gates";
 import {
+	cacheDir,
+	fetchPack,
 	findExporterJar,
 	type GameReport,
 	type Mirror,
@@ -17,6 +19,7 @@ import {
 	workDir,
 } from "@gtnh-almanac/harness";
 import { raw, SCHEMA_VERSION } from "@gtnh-almanac/schema";
+import { runStatic } from "@gtnh-almanac/static";
 import {
 	downloadDir,
 	layout,
@@ -38,7 +41,7 @@ import {
 	uploadFile,
 } from "../publish.ts";
 import { findRelease } from "../release.ts";
-import { headCommit, readTrees } from "../runkeys.ts";
+import { headCommit, NO_STATIC_STAGE, readTrees } from "../runkeys.ts";
 
 export interface ExportOptions {
 	catalogDir: string;
@@ -184,6 +187,37 @@ export async function runExport(id: string, o: ExportOptions): Promise<void> {
 			rawDir,
 		);
 		console.log(`  ${n} raw files from the store`);
+	}
+
+	// The static stage reads the client zip alone (DESIGN §3 stage 4): run it when its raw input is missing,
+	// otherwise take the stored copy.
+	if (keys.staticKey !== NO_STATIC_STAGE && outcome !== "gate") {
+		const staticDir = join(rawDir, "static");
+		const staticPrefix = layout.raw(release.id, "static", keys.staticKey);
+		if (outcome === "static+build" || outcome === "full") {
+			const pack = await fetchPack(
+				release.client,
+				cacheDir(),
+				console.log,
+				storeMirror(store, release.id),
+			);
+			const run = await runStatic({
+				clientZip: pack.path,
+				outDir: staticDir,
+				release: release.id,
+				tree: trees.staticTree as string,
+				clientSha256: pack.sha256,
+				log: console.log,
+			});
+			if (run.status !== "ok") {
+				problems.push(`static: the stage finished ${run.status}`);
+				return finish(release.id, outcome, game, null, [], problems);
+			}
+			await uploadDir(store, staticPrefix, staticDir);
+		} else {
+			const n = await downloadDir(store, staticPrefix, staticDir);
+			console.log(`  ${n} static raw files from the store`);
+		}
 	}
 
 	if (outcome === "gate") {

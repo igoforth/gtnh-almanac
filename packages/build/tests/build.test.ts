@@ -354,7 +354,7 @@ describe("the fixture build", () => {
 			collector: "nei-recipes",
 			status: "partial",
 		});
-		expect(rows.length).toBe(17);
+		expect(rows.length).toBe(20);
 		expect(
 			JSON.parse(await readFile(join(out, "report.json"), "utf8")).contentHash,
 		).toBe(report.contentHash);
@@ -364,7 +364,10 @@ describe("the fixture build", () => {
 describe("the source table", () => {
 	it("names every raw collector exactly once", () => {
 		expect(SOURCES.map((s) => s.collector).sort()).toEqual(
-			Object.keys(raw.RAW_COLLECTORS).sort(),
+			[
+				...Object.keys(raw.RAW_COLLECTORS),
+				...Object.keys(raw.RAW_STATIC_COLLECTORS),
+			].sort(),
 		);
 	});
 });

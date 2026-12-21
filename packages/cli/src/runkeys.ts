@@ -1,5 +1,4 @@
 import { execFile } from "node:child_process";
-import { access } from "node:fs/promises";
 import { promisify } from "node:util";
 import type { Overrides, Release } from "@gtnh-almanac/catalog";
 import { canonicalJson, type Json, sha256Hex } from "@gtnh-almanac/schema";
@@ -47,10 +46,6 @@ export interface Trees {
 }
 
 export async function readTrees(): Promise<Trees> {
-	const staticExists = await access("packages/static").then(
-		() => true,
-		() => false,
-	);
 	const exporterBuild = await Promise.all(
 		[
 			"exporter/build.gradle.kts",
@@ -62,7 +57,8 @@ export async function readTrees(): Promise<Trees> {
 		exporter: await gitObject("exporter/src/main"),
 		exporterBuild: exporterBuild.join("\n"),
 		shape: await gitObject("packages/harness/src/shape"),
-		staticTree: staticExists ? await gitObject("packages/static") : null,
+		// Keys cover committed code only (DESIGN §10): the static stage counts once packages/static is in HEAD.
+		staticTree: await gitObject("packages/static").catch(() => null),
 		schema: await gitObject("packages/schema"),
 		build: await gitObject("packages/build"),
 		lockfile: await gitObject("pnpm-lock.yaml"),

@@ -5,6 +5,7 @@ import {
 	mkdtemp,
 	readdir,
 	readFile,
+	rename,
 	writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -21,7 +22,12 @@ import { runExport } from "../src/commands/export.ts";
 import { runIndex } from "../src/commands/index.ts";
 import { runPromote } from "../src/commands/promote.ts";
 import { runPull } from "../src/commands/pull.ts";
-import { readTrees, runKeys, type Trees } from "../src/runkeys.ts";
+import {
+	NO_STATIC_STAGE,
+	readTrees,
+	runKeys,
+	type Trees,
+} from "../src/runkeys.ts";
 
 const FIXTURE_RAW = join(
 	import.meta.dirname,
@@ -99,11 +105,21 @@ async function storeRaw(
 			await writeFile(path, `${edit(`server/${name}`, lines).join("\n")}\n`);
 		}
 	}
+	// The game stage stores server/ and client/; the static stage stores its own directory under its key.
+	const staticDir = join(root, `static-${keys.gameKey.slice(0, 8)}`);
+	await rename(join(dir, "static"), staticDir);
 	await uploadDir(
 		openStore(),
 		layout.raw(release.id, "game", keys.gameKey),
 		dir,
 	);
+	if (keys.staticKey !== NO_STATIC_STAGE) {
+		await uploadDir(
+			openStore(),
+			layout.raw(release.id, "static", keys.staticKey),
+			staticDir,
+		);
+	}
 	return keys;
 }
 

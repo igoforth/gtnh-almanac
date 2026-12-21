@@ -10,6 +10,7 @@ import {
 	copyFixture,
 	FIXTURE_PNGS,
 	FIXTURE_RAW,
+	FIXTURE_TEXTURE_PNGS,
 	fixtureIconsZip,
 	sha256,
 	solidPng,
@@ -18,6 +19,8 @@ import {
 } from "./helpers.ts";
 
 const [RED, GREEN, BLUE] = FIXTURE_PNGS.map(sha256) as [string, string, string];
+/** The static fixture's block texture tiles, which images.sqlite holds next to the icons. */
+const TEXTURE_IMAGES = Object.keys(FIXTURE_TEXTURE_PNGS).length;
 
 let out: string;
 let report: BuildReport;
@@ -251,7 +254,10 @@ describe("images.sqlite", () => {
 
 	it("holds each image once, with its size from the PNG header", () => {
 		expect(
-			rows(images, "SELECT sha256, width, height FROM images ORDER BY sha256"),
+			rows(
+				images,
+				"SELECT sha256, width, height FROM images WHERE sha256 IN (SELECT image FROM icons) ORDER BY sha256",
+			),
 		).toEqual(
 			[
 				{ sha256: RED, width: 2, height: 2 },
@@ -279,15 +285,16 @@ describe("images.sqlite", () => {
 			{ kind: "item", key: "IC2:itemBatRE@26", reason: "blank" },
 			{ kind: "item", key: "minecraft:stick@0", reason: "blank" },
 		]);
+		// Block textures come from the static fixture (static.test.ts).
 		expect(rows(images, "SELECT count(*) AS n FROM block_textures")).toEqual([
-			{ n: 0 },
+			{ n: 4 },
 		]);
 	});
 
 	it("is described in the report", () => {
 		expect(report.images).toMatchObject({
 			file: "images.sqlite",
-			images: 3,
+			images: 3 + TEXTURE_IMAGES,
 			icons: 6,
 			gaps: 3,
 			integrity: [],
@@ -375,7 +382,11 @@ describe("the fixture's icons.zip", () => {
 				"icons.zip: 1 entries whose bytes are not a PNG or do not match their sha256",
 			]),
 		);
-		expect(result.images).toMatchObject({ images: 1, icons: 1, gaps: 3 });
+		expect(result.images).toMatchObject({
+			images: 1 + TEXTURE_IMAGES,
+			icons: 1,
+			gaps: 3,
+		});
 	});
 });
 
@@ -395,7 +406,11 @@ describe("an icons.zip that is not a zip", () => {
 			result.notes.some((n) => n.startsWith("icons.zip: unreadable as a zip")),
 		).toBe(true);
 		// The planks' gap stands once its image is gone.
-		expect(result.images).toMatchObject({ images: 0, icons: 0, gaps: 4 });
+		expect(result.images).toMatchObject({
+			images: TEXTURE_IMAGES,
+			icons: 0,
+			gaps: 4,
+		});
 	});
 });
 
@@ -473,12 +488,14 @@ describe("gate G5's cross-check", () => {
 	it("is absent, with an empty images.sqlite, when only the server ran", async () => {
 		const raw = await copyFixture((_file, lines) => lines);
 		await rm(join(raw, "client"), { recursive: true });
+		await rm(join(raw, "static"), { recursive: true });
 		const dir = await tempDir("server-only");
 		const result = await buildRelease({ rawDir: raw, outDir: dir });
 		expect(result.crossCheck).toBeNull();
 		expect(result.sides).toEqual({
 			server: { status: "ok" },
 			client: { status: "absent" },
+			static: { status: "absent" },
 		});
 		expect(result.images).toMatchObject({ images: 0, icons: 0, gaps: 0 });
 		expect(result.counts).toMatchObject({

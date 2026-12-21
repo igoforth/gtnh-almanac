@@ -291,7 +291,7 @@ describe("G1 completion", () => {
 		);
 		expect(g1.status).toBe("pass");
 		expect(g1.details).toContain(
-			"not judged (did not run, not required in G1 sides): client",
+			"not judged (did not run, not required in G1 sides): client, static",
 		);
 		const required = gateOf(
 			gates(serverOnly, {

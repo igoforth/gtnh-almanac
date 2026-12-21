@@ -1,0 +1,32 @@
+{
+  "name": "@gtnh-almanac/static",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Readers for the client pack's own files: quest book, GuideNH guide, block textures",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gtnh-almanac/harness": "workspace:*",
+    "@gtnh-almanac/schema": "workspace:*",
+    "yauzl": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/yauzl": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:"
+  }
+}

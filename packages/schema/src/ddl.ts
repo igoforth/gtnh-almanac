@@ -158,6 +158,128 @@ CREATE TABLE blocks (
   texture_top TEXT
 ) STRICT;
 
+-- M6 (DESIGN §5.3): the quest book and the in-game guide, read from the client pack. Additive, so user_version
+-- stays. Quests and chapters are keyed by BetterQuesting's ids as alu reads them (DESIGN §6.6): a legacy id is its
+-- number in hex ('47', '1bc'), any other the lowercase UUID. Text is alu's plain text (PACKDATA.en.md, "How the
+-- text is cleaned up"); a link to another quest of the book is kept as '[questlink]<quest id>[/questlink]'.
+CREATE TABLE quest_lines (
+  line TEXT PRIMARY KEY,                                -- chapter id, the same form as quest ids
+  ordinal INTEGER NOT NULL UNIQUE,                      -- the book's chapter order, from 0
+  visibility TEXT,                                      -- as written; NULL when the chapter sets none
+  icon INTEGER REFERENCES subjects (id)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE quests (
+  quest TEXT PRIMARY KEY,
+  main INTEGER NOT NULL,
+  visibility TEXT,                                      -- as written: NORMAL, CHAIN, UNLOCKED, SECRET, HIDDEN; NULL when absent
+  logic TEXT NOT NULL,                                  -- how prerequisites combine: AND, OR, XOR, NAND, NOR, XNOR ('AND' when absent)
+  task_logic TEXT NOT NULL,                             -- how tasks combine ('AND' when absent)
+  repeat INTEGER,                                       -- ticks after completion until it can be done again; NULL: not repeatable
+  auto_claim INTEGER NOT NULL,
+  icon INTEGER REFERENCES subjects (id)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE quest_line_members (
+  line TEXT NOT NULL REFERENCES quest_lines (line),
+  quest TEXT NOT NULL REFERENCES quests (quest),
+  ordinal INTEGER NOT NULL,                             -- alu's order in the chapter: by prerequisite depth, then y, then x, then id
+  x INTEGER NOT NULL, y INTEGER NOT NULL,               -- the quest's place on the chapter's canvas
+  PRIMARY KEY (line, quest)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE quest_prerequisites (
+  quest TEXT NOT NULL REFERENCES quests (quest),
+  ordinal INTEGER NOT NULL,                             -- the quest file's order, from 0
+  prerequisite TEXT NOT NULL,                           -- a quest id; it may name no quest of the book, and then never counts as done
+  PRIMARY KEY (quest, ordinal)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE quest_tasks (
+  quest TEXT NOT NULL REFERENCES quests (quest),
+  task INTEGER NOT NULL,                                -- position in the quest from 0: the order the game shows and reports
+  type TEXT NOT NULL,                                   -- BetterQuesting's task id as written, e.g. 'bq_standard:retrieval'
+  consume INTEGER,                                      -- submitted items or fluids are taken; NULL when the task has no such setting
+  any_one INTEGER NOT NULL DEFAULT 0,                   -- one of the items is enough (only tasks with items)
+  ignore_nbt INTEGER NOT NULL DEFAULT 0,                -- NBT is ignored when comparing (only tasks with items)
+  allow TEXT CHECK (allow IS NULL OR json_valid(allow)),  -- JSON array of the ways of making that count: 'craft', 'smelt', 'anvil'
+  target TEXT,                                          -- hunt, meeting: the entity's name
+  count INTEGER,                                        -- with target: how many, at least 1
+  range INTEGER,                                        -- with target, except hunt: within how many blocks
+  location TEXT CHECK (location IS NULL OR json_valid(location)),  -- {name?, dim?, x?, y?, z?, range?, biome?, structure?, invert?} as alu writes it
+  PRIMARY KEY (quest, task)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE quest_task_items (
+  quest TEXT NOT NULL,
+  task INTEGER NOT NULL,
+  slot INTEGER NOT NULL,                                -- position from 0: the task's items in order, then its fluids
+  subject INTEGER NOT NULL REFERENCES subjects (id),    -- an item (meta 32767: any variant), an NBT stack, or a fluid
+  amount INTEGER NOT NULL,                              -- item count (at least 1) or fluid L
+  ore TEXT,                                             -- BetterQuesting's OreDict: anything under this ore name also counts
+  nbt TEXT CHECK (nbt IS NULL OR json_valid(nbt)),      -- NBT that is data, not identity (DESIGN §6.1)
+  PRIMARY KEY (quest, task, slot),
+  FOREIGN KEY (quest, task) REFERENCES quest_tasks (quest, task)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE quest_rewards (
+  quest TEXT NOT NULL REFERENCES quests (quest),
+  reward INTEGER NOT NULL,                              -- position in the quest, from 0
+  type TEXT NOT NULL,                                   -- as written, e.g. 'bq_standard:item', 'bq_standard:choice'
+  completes TEXT,                                       -- questcompletion: the quest id it also completes
+  amount INTEGER,                                       -- xp: how much
+  levels INTEGER,                                       -- xp: 1 for levels, 0 for points; set exactly when amount is
+  PRIMARY KEY (quest, reward)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE quest_reward_items (
+  quest TEXT NOT NULL,
+  reward INTEGER NOT NULL,
+  slot INTEGER NOT NULL,
+  subject INTEGER NOT NULL REFERENCES subjects (id),
+  amount INTEGER NOT NULL,
+  ore TEXT,
+  nbt TEXT CHECK (nbt IS NULL OR json_valid(nbt)),
+  PRIMARY KEY (quest, reward, slot),
+  FOREIGN KEY (quest, reward) REFERENCES quest_rewards (quest, reward)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE quest_text (
+  quest TEXT NOT NULL REFERENCES quests (quest),
+  lang TEXT NOT NULL,
+  title TEXT NOT NULL,                                  -- '' when the quest has no name
+  description TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('pack', 'pack-lang', 'translations')),  -- pack: the quest file itself
+  PRIMARY KEY (quest, lang)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE quest_line_text (
+  line TEXT NOT NULL REFERENCES quest_lines (line),
+  lang TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('pack', 'pack-lang', 'translations')),
+  PRIMARY KEY (line, lang)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE guide_pages (                              -- GuideNH pages: assets/<book>/guidenh/_<lang>/<path> in a guide pack
+  book TEXT NOT NULL,
+  path TEXT NOT NULL,                                   -- e.g. 'multiblocks/hv/vacuum_freezer.md'
+  lang TEXT NOT NULL,                                   -- the page's language, spelled as names.lang is ('zh_cn' folder -> 'zh_CN')
+  title TEXT,                                           -- the navigation title, else the first level-1 heading
+  parent TEXT,                                          -- the parent page's path in the same book and language; as written when it names no page
+  position INTEGER,                                     -- order among siblings
+  icon TEXT CHECK (icon IS NULL OR json_valid(icon)),   -- {id, meta?} or {id, metas}, as alu writes items
+  items TEXT NOT NULL CHECK (json_valid(items)),        -- JSON array of {id, meta?} or {id, metas: [meta | [from, to]]}
+  quests TEXT NOT NULL CHECK (json_valid(quests)),      -- JSON array of quest book base64 ids, as written
+  categories TEXT NOT NULL CHECK (json_valid(categories)),
+  author TEXT,
+  date TEXT,
+  markdown TEXT NOT NULL,                               -- the body after the front matter, as written
+  source TEXT NOT NULL CHECK (source IN ('pack', 'pack-lang', 'translations')),  -- pack: the guide pack itself
+  PRIMARY KEY (book, path, lang)
+) STRICT, WITHOUT ROWID;
+
 CREATE VIEW item_view AS
   SELECT s.key AS item, i.registry, i.meta, i.mod_id, i.in_nei, n.name AS name_en
   FROM items i JOIN subjects s ON s.id = i.subject
@@ -206,9 +328,9 @@ CREATE TABLE icon_gaps (
   reason TEXT NOT NULL CHECK (reason IN ('blank', 'magenta', 'checkerboard', 'error')),
   PRIMARY KEY (kind, key)
 ) STRICT, WITHOUT ROWID;
-CREATE TABLE block_textures (
-  texture TEXT PRIMARY KEY,
-  image TEXT NOT NULL REFERENCES images (sha256),
-  frames INTEGER NOT NULL DEFAULT 1
+CREATE TABLE block_textures (                           -- M6: every block texture of the pack's jars and the vanilla jar
+  texture TEXT PRIMARY KEY,                             -- '<domain>:<path>' of assets/<domain>/textures/blocks/<path>.png; also each blocks.texture name that only matches one case-insensitively
+  image TEXT NOT NULL REFERENCES images (sha256),       -- 16 px square tiles, one per frame, stacked top to bottom (alu's tile_of per frame)
+  frames INTEGER NOT NULL DEFAULT 1                     -- 1, or an animated texture's frame count
 ) STRICT, WITHOUT ROWID;
 `;

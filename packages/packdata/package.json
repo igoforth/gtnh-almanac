@@ -1,0 +1,32 @@
+{
+  "name": "@gtnh-almanac/packdata",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A release build's databases as the alu brain's brain/packdata files",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gtnh-almanac/schema": "workspace:*",
+    "pngjs": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@gtnh-almanac/build": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/pngjs": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -4,6 +4,7 @@ import { runBuild } from "./commands/build.ts";
 import { parseStatuses, runCatalog } from "./commands/catalog.ts";
 import { runDiscover } from "./commands/discover.ts";
 import { runDump } from "./commands/dump.ts";
+import { runEmitPackdata } from "./commands/emit.ts";
 import { runExport } from "./commands/export.ts";
 import { runFetch } from "./commands/fetch.ts";
 import { runIndex } from "./commands/index.ts";
@@ -156,6 +157,26 @@ program
 	.option("--images", "also pull images.sqlite")
 	.option("--changes", "also pull changes.sqlite against the previous release")
 	.action(runPull);
+
+program
+	.command("emit")
+	.description("write a release build in a consumer's own file format")
+	.command("packdata")
+	.description(
+		"the alu brain's brain/packdata files from a release's published databases",
+	)
+	.argument("<release>", "release id")
+	.requiredOption("--out <dir>", "the packdata directory to write")
+	.option(
+		"--name-lang <lang>",
+		"the language of every name, falling back to en_US",
+		"en_US",
+	)
+	.option(
+		"--from <data.sqlite>",
+		"read this data.sqlite (and the images.sqlite beside it) instead of pulling the release",
+	)
+	.action(runEmitPackdata);
 
 try {
 	await program.parseAsync();

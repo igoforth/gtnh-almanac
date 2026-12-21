@@ -232,6 +232,96 @@ export async function writeData(
 			b.texture,
 			b.textureTop,
 		);
+
+	// M6: the quest book and the guide (DESIGN §5.3).
+	const idOrNull = (ref: string | null) => (ref === null ? null : id(ref));
+	const boolOrNull = (value: boolean | null) =>
+		value === null ? null : bit(value);
+	const questLine = insert("INSERT INTO quest_lines VALUES (?, ?, ?, ?)");
+	const lineText = insert("INSERT INTO quest_line_text VALUES (?, ?, ?, ?, ?)");
+	const questRow = insert("INSERT INTO quests VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+	const questText = insert("INSERT INTO quest_text VALUES (?, ?, ?, ?, ?)");
+	const prerequisite = insert(
+		"INSERT INTO quest_prerequisites VALUES (?, ?, ?)",
+	);
+	const task = insert(
+		"INSERT INTO quest_tasks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	);
+	const taskItem = insert(
+		"INSERT INTO quest_task_items VALUES (?, ?, ?, ?, ?, ?, ?)",
+	);
+	const reward = insert("INSERT INTO quest_rewards VALUES (?, ?, ?, ?, ?, ?)");
+	const rewardItem = insert(
+		"INSERT INTO quest_reward_items VALUES (?, ?, ?, ?, ?, ?, ?)",
+	);
+	const lineMember = insert(
+		"INSERT INTO quest_line_members VALUES (?, ?, ?, ?, ?)",
+	);
+	for (const [key, q] of byKey(model.quests)) {
+		questRow(
+			key,
+			bit(q.main),
+			q.visibility,
+			q.logic,
+			q.taskLogic,
+			q.repeat,
+			bit(q.autoClaim),
+			idOrNull(q.icon),
+		);
+		for (const [lang, t] of byKey(q.text))
+			questText(key, lang, t.title, t.description, t.source);
+		q.pre.forEach((p, i) => prerequisite(key, i, p));
+		q.tasks.forEach((t, i) => {
+			task(
+				key,
+				i,
+				t.type,
+				boolOrNull(t.consume),
+				bit(t.anyOne),
+				bit(t.ignoreNbt),
+				t.allow,
+				t.target,
+				t.count,
+				t.range,
+				t.location,
+			);
+			t.items.forEach((it, slot) =>
+				taskItem(key, i, slot, id(it.subject), it.amount, it.ore, it.nbt),
+			);
+		});
+		q.rewards.forEach((r, i) => {
+			reward(key, i, r.type, r.completes, r.amount, boolOrNull(r.levels));
+			r.items.forEach((it, slot) =>
+				rewardItem(key, i, slot, id(it.subject), it.amount, it.ore, it.nbt),
+			);
+		});
+	}
+	for (const [key, l] of byKey(model.questLines)) {
+		questLine(key, l.ordinal, l.visibility, idOrNull(l.icon));
+		for (const [lang, t] of byKey(l.text))
+			lineText(key, lang, t.title, t.description, t.source);
+		l.members.forEach((m, i) => lineMember(key, m.quest, i, m.x, m.y));
+	}
+	const page = insert(
+		"INSERT INTO guide_pages VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	);
+	for (const [, p] of byKey(model.guidePages))
+		page(
+			p.book,
+			p.path,
+			p.lang,
+			p.title,
+			p.parent,
+			p.position,
+			p.icon,
+			p.items,
+			p.quests,
+			p.categories,
+			p.author,
+			p.date,
+			p.markdown,
+			p.source,
+		);
 	db.exec("COMMIT");
 
 	db.exec(DATA_DDL_LATE);

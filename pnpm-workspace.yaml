@@ -6,6 +6,8 @@ catalog:
   '@types/node': ^26.6.12
   aws4fetch: ^1.0.20
   commander: ^15.1.0
+  pngjs: ^7.0.0
+  '@types/pngjs': ^6.0.5
   tsdown: ^0.23.11
   typescript: ^7.1.2
   vitest: ^5.1.2

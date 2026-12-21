@@ -1,0 +1,4 @@
+{"texture":"chisel:marble/raw","source":"GT New Horizons 2.9.3/.minecraft/mods/chisel.jar","png":"e03e194de38cb1d6bced73b9adde06fa0f47f7a0b8999af02ebbcab0523a07e7","frames":2,"width":16,"height":32,"animation":{"frametime":2}}
+{"texture":"minecraft:planks_oak","source":"com.mojang:minecraft:1.7.10:client","png":"2ca43002f08f8f97819c4526bc2efc5aa94247b11f4d8d0e73bd853acf623dfb","frames":1,"width":16,"height":16}
+{"texture":"minecraft:Sand","source":"GT New Horizons 2.9.3/.minecraft/mods/oddcase.jar","png":"1afc5a395c874f299bbe04961fb965f5351ed2e60f797eba21c2139858ef4a8f","frames":1,"width":32,"height":32}
+{"texture":"minecraft:broken","source":"GT New Horizons 2.9.3/.minecraft/mods/oddcase.jar","error":"not a PNG file"}

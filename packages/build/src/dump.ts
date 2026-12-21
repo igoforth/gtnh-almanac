@@ -97,6 +97,56 @@ export const DUMP_TABLES: readonly { table: string; sql: string }[] = [
 		sql: `SELECT ${ref("s")} AS subject, b.color, b.color_top, b.light, b.falls, b.texture, b.texture_top
       FROM blocks b JOIN subjects s ON s.id = b.subject ORDER BY s.kind, s.key`,
 	},
+	{
+		table: "quest_lines",
+		sql: `SELECT l.line, l.ordinal, l.visibility, ${ref("s")} AS icon
+      FROM quest_lines l LEFT JOIN subjects s ON s.id = l.icon ORDER BY l.line`,
+	},
+	{
+		table: "quest_line_text",
+		sql: "SELECT line, lang, title, description, source FROM quest_line_text ORDER BY line, lang",
+	},
+	{
+		table: "quest_line_members",
+		sql: "SELECT line, quest, ordinal, x, y FROM quest_line_members ORDER BY line, quest",
+	},
+	{
+		table: "quests",
+		sql: `SELECT q.quest, q.main, q.visibility, q.logic, q.task_logic, q.repeat, q.auto_claim, ${ref("s")} AS icon
+      FROM quests q LEFT JOIN subjects s ON s.id = q.icon ORDER BY q.quest`,
+	},
+	{
+		table: "quest_text",
+		sql: "SELECT quest, lang, title, description, source FROM quest_text ORDER BY quest, lang",
+	},
+	{
+		table: "quest_prerequisites",
+		sql: "SELECT quest, ordinal, prerequisite FROM quest_prerequisites ORDER BY quest, ordinal",
+	},
+	{
+		table: "quest_tasks",
+		sql: `SELECT quest, task, type, consume, any_one, ignore_nbt, allow, target, count, range, location
+      FROM quest_tasks ORDER BY quest, task`,
+	},
+	{
+		table: "quest_task_items",
+		sql: `SELECT i.quest, i.task, i.slot, ${ref("s")} AS subject, i.amount, i.ore, i.nbt
+      FROM quest_task_items i JOIN subjects s ON s.id = i.subject ORDER BY i.quest, i.task, i.slot`,
+	},
+	{
+		table: "quest_rewards",
+		sql: "SELECT quest, reward, type, completes, amount, levels FROM quest_rewards ORDER BY quest, reward",
+	},
+	{
+		table: "quest_reward_items",
+		sql: `SELECT i.quest, i.reward, i.slot, ${ref("s")} AS subject, i.amount, i.ore, i.nbt
+      FROM quest_reward_items i JOIN subjects s ON s.id = i.subject ORDER BY i.quest, i.reward, i.slot`,
+	},
+	{
+		table: "guide_pages",
+		sql: `SELECT book, path, lang, title, parent, position, icon, items, quests, categories, author, date, markdown, source
+      FROM guide_pages ORDER BY book, path, lang`,
+	},
 ];
 
 /**

@@ -1,0 +1,44 @@
+{
+  "side": "static",
+  "format": 1,
+  "reader": {
+    "tree": "fixture"
+  },
+  "release": "2.9.3",
+  "client": {
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "minecraft": {
+    "name": "com.mojang:minecraft:1.7.10:client",
+    "sha1": "e80d9b3bf5085002218d4be59e668bac718abbc6"
+  },
+  "startedAt": "2026-12-20T00:10:00Z",
+  "finishedAt": "2026-12-20T00:10:09Z",
+  "status": "ok",
+  "collectors": [
+    {
+      "id": "quests",
+      "status": "complete",
+      "rows": 3,
+      "ms": 5,
+      "notes": [
+        "3 quests in 2 chapters",
+        "config/betterquesting/DefaultQuests.json.gz, format 3.1.0"
+      ]
+    },
+    {
+      "id": "guide",
+      "status": "complete",
+      "rows": 3,
+      "ms": 2,
+      "notes": ["DefaultGuide.zip: version 0.1.26.1"]
+    },
+    {
+      "id": "textures",
+      "status": "complete",
+      "rows": 4,
+      "ms": 9,
+      "notes": ["4 textures from 2 jars: 1 animated, 1 not decodable"]
+    }
+  ]
+}

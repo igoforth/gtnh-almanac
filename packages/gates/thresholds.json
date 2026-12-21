@@ -1,11 +1,13 @@
 {
   "G1": {
-    "sides": ["server", "client"],
+    "sides": ["server", "client", "static"],
     "collectorMods": {
       "gregtech-maps": "gregtech",
       "nei-*": "NotEnoughItems",
       "chisel": "chisel",
-      "structures": "structurelib"
+      "structures": "structurelib",
+      "quests": "betterquesting",
+      "guide": "guidenh"
     },
     "partialTolerant": ["nei-recipes"]
   },

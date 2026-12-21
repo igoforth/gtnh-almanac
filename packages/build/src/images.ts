@@ -32,6 +32,8 @@ export interface ImageSet {
 	icons: Map<string, { kind: IconKind; key: string; image: string }>;
 	/** Subject ref → why it has no icon; never a subject that has one. */
 	gaps: Map<string, { kind: IconKind; key: string; reason: GapReason }>;
+	/** Texture name → its tile strip and frame count (DESIGN §5.4). */
+	textures: Map<string, { image: string; frames: number }>;
 }
 
 const PNG_SIGNATURE = Buffer.from([
@@ -89,14 +91,16 @@ export async function readZip(path: string): Promise<Map<string, Buffer>> {
 const PNG_ENTRY = /^([0-9a-f]{64})\.png$/;
 
 /**
- * The client's `icons.zip` (DESIGN §7): entries `<sha256>.png`. An entry counts only when its bytes hash to
- * its name and hold a PNG header; the others are noted and unusable, and so is a file that is not a zip.
+ * A raw zip of `<sha256>.png` entries (DESIGN §7): the client's `icons.zip`, the static stage's `textures.zip`.
+ * An entry counts only when its bytes hash to its name and hold a PNG header; the others are noted and
+ * unusable, and so is a file that is not a zip.
  */
 async function readPngs(
 	dir: string,
 	findings: Findings,
+	file = "icons.zip",
 ): Promise<Map<string, Png>> {
-	const path = join(dir, "icons.zip");
+	const path = join(dir, file);
 	const pngs = new Map<string, Png>();
 	const exists = await access(path).then(
 		() => true,
@@ -109,7 +113,7 @@ async function readPngs(
 	} catch (error) {
 		// Every icon that names a PNG is then rejected, so the build fails G2 instead of the stage crashing.
 		findings.note(
-			`icons.zip: unreadable as a zip (${error instanceof Error ? error.message : String(error)})`,
+			`${file}: unreadable as a zip (${error instanceof Error ? error.message : String(error)})`,
 		);
 		return pngs;
 	}
@@ -133,11 +137,11 @@ async function readPngs(
 	}
 	if (misnamed > 0)
 		findings.note(
-			`icons.zip: ${misnamed} entries not named <sha256>.png left out`,
+			`${file}: ${misnamed} entries not named <sha256>.png left out`,
 		);
 	if (damaged > 0)
 		findings.note(
-			`icons.zip: ${damaged} entries whose bytes are not a PNG or do not match their sha256`,
+			`${file}: ${damaged} entries whose bytes are not a PNG or do not match their sha256`,
 		);
 	return pngs;
 }
@@ -161,6 +165,7 @@ export async function collectImages(
 		images: new Map(),
 		icons: new Map(),
 		gaps: new Map(),
+		textures: new Map(),
 	};
 	if (clientDir === null) return set;
 	const pngs = await readPngs(clientDir, findings);
@@ -227,6 +232,82 @@ export async function collectImages(
 	return set;
 }
 
+/**
+ * Block textures (DESIGN §5.4) from the static stage's `textures` records and `textures.zip`, added to `set`:
+ * every texture by `<domain>:<path>`, plus each texture name of `blocks` that matches a texture only
+ * case-insensitively (alu finds those too), under the name as `blocks` writes it. A record whose PNG is missing
+ * or damaged is rejected (gate G2); a texture that did not decode is counted.
+ */
+export async function collectTextures(
+	set: ImageSet,
+	model: Model,
+	staticDir: string,
+	records: readonly raw.RawStaticRecord<"textures">[],
+	findings: Findings,
+): Promise<void> {
+	const pngs = await readPngs(staticDir, findings, "textures.zip");
+	let undecodable = 0;
+	const used = new Set<string>();
+	for (const r of records) {
+		if ("error" in r) {
+			undecodable++;
+			continue;
+		}
+		if (!pngs.has(r.png)) {
+			findings.reject(
+				"static/textures",
+				`textures: ${r.texture} names ${r.png}.png, which textures.zip lacks or holds damaged`,
+			);
+			continue;
+		}
+		const existing = set.textures.get(r.texture);
+		if (existing === undefined || r.png < existing.image)
+			set.textures.set(r.texture, { image: r.png, frames: r.frames });
+	}
+	const byLower = new Map<string, string>();
+	for (const name of [...set.textures.keys()].sort(compareStrings)) {
+		const lower = name.toLowerCase();
+		if (!byLower.has(lower)) byLower.set(lower, name);
+	}
+	let aliases = 0;
+	let missing = 0;
+	const named = new Set<string>();
+	for (const b of model.blocks.values()) {
+		named.add(b.texture);
+		if (b.textureTop !== null) named.add(b.textureTop);
+	}
+	for (const name of [...named].sort(compareStrings)) {
+		if (set.textures.has(name)) continue;
+		const colon = name.indexOf(":");
+		const full = colon < 0 ? `minecraft:${name}` : name;
+		const target = set.textures.has(full)
+			? full
+			: byLower.get(full.toLowerCase());
+		if (target === undefined) {
+			missing++;
+			continue;
+		}
+		set.textures.set(
+			name,
+			set.textures.get(target) as { image: string; frames: number },
+		);
+		aliases++;
+	}
+	for (const t of set.textures.values()) used.add(t.image);
+	for (const sha of [...used].sort(compareStrings))
+		if (!set.images.has(sha)) set.images.set(sha, pngs.get(sha) as Png);
+	if (undecodable > 0)
+		findings.note(
+			`textures: ${undecodable} textures the static stage could not decode`,
+		);
+	if (aliases > 0)
+		findings.note(
+			`textures: ${aliases} block texture names found under another spelling`,
+		);
+	if (missing > 0)
+		findings.note(`textures: ${missing} block texture names that no jar has`);
+}
+
 const byKey = <T>(map: ReadonlyMap<string, T>) =>
 	[...map].sort(([a], [b]) => compareStrings(a, b));
 
@@ -255,6 +336,9 @@ export async function writeImages(
 	for (const [, i] of byKey(set.icons)) icon.run(i.kind, i.key, i.image);
 	const gap = db.prepare("INSERT INTO icon_gaps VALUES (?, ?, ?)");
 	for (const [, g] of byKey(set.gaps)) gap.run(g.kind, g.key, g.reason);
+	const texture = db.prepare("INSERT INTO block_textures VALUES (?, ?, ?)");
+	for (const [name, t] of byKey(set.textures))
+		texture.run(name, t.image, t.frames);
 	db.exec("COMMIT");
 
 	const hashes = contentHashes(db);

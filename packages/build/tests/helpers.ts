@@ -27,16 +27,33 @@ export function shuffle<T>(items: readonly T[], seed: number): T[] {
 	return out;
 }
 
-/** A copy of the fixture raw dir with the lines of each `<side>/<file>.jsonl` rewritten by `edit`. */
+/**
+ * A copy of the fixture raw dir with the lines of each `<side>/<file>.jsonl` rewritten by `edit`. The chapters of
+ * `static/questlines.json` count as its lines, one JSON text each.
+ */
 export async function copyFixture(
 	edit: (file: string, lines: string[]) => string[],
 ): Promise<string> {
 	const dir = await tempDir("raw");
 	await cp(FIXTURE_RAW, dir, { recursive: true });
-	for (const side of ["server", "client"]) {
+	for (const side of ["server", "client", "static"]) {
 		for (const name of await readdir(join(dir, side))) {
-			if (!name.endsWith(".jsonl")) continue;
 			const path = join(dir, side, name);
+			if (name === "questlines.json") {
+				const { lines } = JSON.parse(await readFile(path, "utf8")) as {
+					lines: unknown[];
+				};
+				const edited = edit(
+					`${side}/${name}`,
+					lines.map((l) => JSON.stringify(l)),
+				);
+				await writeFile(
+					path,
+					`${JSON.stringify({ lines: edited.map((l) => JSON.parse(l)) })}\n`,
+				);
+				continue;
+			}
+			if (!name.endsWith(".jsonl")) continue;
 			const lines = (await readFile(path, "utf8"))
 				.split("\n")
 				.filter((l) => l !== "");
@@ -155,3 +172,18 @@ export const FIXTURE_PNGS = [
 /** The fixture's `client/icons.zip`: each PNG under `<sha256>.png`, in that order. */
 export const fixtureIconsZip = (pngs: readonly Buffer[] = FIXTURE_PNGS) =>
 	storedZip(pngs.map((p) => [`${sha256(p)}.png`, p] as const));
+
+/** The static fixture's block texture tiles: 16 px oak planks and sand, a 2-frame strip for an animated marble. */
+export const FIXTURE_TEXTURE_PNGS = {
+	planks: solidPng(16, 16, [160, 130, 80, 255]),
+	sand: solidPng(16, 16, [220, 210, 160, 255]),
+	marble: solidPng(16, 32, [230, 230, 230, 255]),
+} as const;
+
+/** The fixture's `static/textures.zip`: each tile under `<sha256>.png`, sorted by name as the static stage writes it. */
+export const fixtureTexturesZip = () =>
+	storedZip(
+		Object.values(FIXTURE_TEXTURE_PNGS)
+			.map((p) => [`${sha256(p)}.png`, p] as const)
+			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+	);

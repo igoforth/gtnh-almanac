@@ -1,10 +1,12 @@
 import type { raw } from "@gtnh-almanac/schema";
 
-export interface Source {
-	domain: string;
-	side: raw.RawSide | "both";
-	collector: raw.RawCollectorId;
-}
+export type Source =
+	| {
+			domain: string;
+			side: raw.RawSide | "both";
+			collector: raw.RawCollectorId;
+	  }
+	| { domain: string; side: "static"; collector: raw.RawStaticCollectorId };
 
 /**
  * Each domain's single source (DESIGN §4). The builder reads only these collectors; the other side's
@@ -43,6 +45,9 @@ export const SOURCES: readonly Source[] = [
 	{ domain: "multiblock structures", side: "client", collector: "structures" },
 	{ domain: "item icons", side: "client", collector: "icons" },
 	{ domain: "fluid icons", side: "client", collector: "fluid-icons" },
+	{ domain: "quest book", side: "static", collector: "quests" },
+	{ domain: "in-game guide", side: "static", collector: "guide" },
+	{ domain: "block textures", side: "static", collector: "textures" },
 ];
 
 /**
@@ -55,9 +60,9 @@ export const REGISTRY_NEI_HANDLERS: Readonly<Record<string, string>> = {
 	"codechicken.nei.recipe.FurnaceRecipeHandler": "minecraft:smelting",
 };
 
-/** The collectors each side is expected to run, for `absent` rows when a side did not run. */
-export function expectedCollectors(side: raw.RawSide): raw.RawCollectorId[] {
-	return SOURCES.filter((s) => s.side === side || s.side === "both").map(
-		(s) => s.collector,
-	);
+/** The collectors each side (or the static stage) is expected to run, for `absent` rows when it did not run. */
+export function expectedCollectors(side: raw.RawSide | "static"): string[] {
+	return SOURCES.filter(
+		(s) => s.side === side || (s.side === "both" && side !== "static"),
+	).map((s) => s.collector);
 }

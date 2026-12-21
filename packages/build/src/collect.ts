@@ -23,14 +23,21 @@ import {
 	addTooltips,
 } from "./descriptive.ts";
 import type { Findings } from "./findings.ts";
-import { collectImages, type ImageSet } from "./images.ts";
+import { addGuide } from "./guide.ts";
+import { collectImages, collectTextures, type ImageSet } from "./images.ts";
 import { Model, nbtOf } from "./model.ts";
+import { addQuestBook } from "./quests.ts";
 import {
+	type CollectorRead,
 	MAX_ERRORS,
 	type RawSideInput,
 	readCollector,
+	readQuestLines,
 	readSide,
+	readStaticCollector,
+	readStaticSide,
 	type SideMissing,
+	type StaticInput,
 } from "./raw.ts";
 import { expectedCollectors, REGISTRY_NEI_HANDLERS } from "./sources.ts";
 
@@ -89,7 +96,8 @@ export type SideState = { status: "ok" | "failed" | "unfinished" | "absent" };
 
 export interface Collected {
 	model: Model;
-	sides: Record<"server" | "client", SideState>;
+	/** The game sides and the static stage (DESIGN §3). */
+	sides: Record<"server" | "client" | "static", SideState>;
 	images: ImageSet;
 	/** Gate G5's comparison; `null` when the client side does not count, so NEI drew nothing. */
 	crossCheck: CrossCheck | null;
@@ -103,14 +111,21 @@ export interface Collected {
 
 const isInput = (input: RawSideInput | SideMissing): input is RawSideInput =>
 	"run" in input;
+const isStatic = (input: StaticInput | SideMissing): input is StaticInput =>
+	"run" in input;
 
 /** Reads a raw export and fills the model, taking each domain from its source (DESIGN §4). */
 export async function collect(rawDir: string): Promise<Collected> {
 	const server = await readSide(rawDir, "server");
 	const client = await readSide(rawDir, "client");
-	const sides = [server, client].filter(isInput);
-	const releases = [...new Set(sides.map((s) => s.run.release))];
-	if (releases.length === 0) throw new Error(`${rawDir}: neither side ran`);
+	const statics = await readStaticSide(rawDir);
+	const runs = [
+		...[server, client].filter(isInput).map((s) => s.run),
+		...(isStatic(statics) ? [statics.run] : []),
+	];
+	const releases = [...new Set(runs.map((r) => r.release))];
+	if (releases.length === 0)
+		throw new Error(`${rawDir}: neither side nor the static stage ran`);
 	if (releases.length > 1)
 		throw new Error(
 			`${rawDir}: the sides disagree on the release (${releases.join(", ")})`,
@@ -118,13 +133,24 @@ export async function collect(rawDir: string): Promise<Collected> {
 	const release = releases[0] as string;
 
 	const model = new Model();
-	const state = (input: RawSideInput | SideMissing): SideState => ({
-		status: isInput(input) ? input.run.status : input.status,
+	const state = (
+		input: RawSideInput | StaticInput | SideMissing,
+	): SideState => ({
+		status: "run" in input ? input.run.status : input.status,
 	});
 	const out: Collected = {
 		model,
-		sides: { server: state(server), client: state(client) },
-		images: { images: new Map(), icons: new Map(), gaps: new Map() },
+		sides: {
+			server: state(server),
+			client: state(client),
+			static: state(statics),
+		},
+		images: {
+			images: new Map(),
+			icons: new Map(),
+			gaps: new Map(),
+			textures: new Map(),
+		},
 		crossCheck: null,
 		release,
 		languages: [],
@@ -184,6 +210,38 @@ export async function collect(rawDir: string): Promise<Collected> {
 			}
 		}
 	}
+
+	// The static stage's collectors, side `static`, the same way.
+	const staticExpected = expectedCollectors("static");
+	const staticRows = isStatic(statics)
+		? statics.run.collectors
+		: staticExpected.map((id) => ({
+				id,
+				status: "absent" as const,
+				rows: 0,
+				ms: 0,
+				notes: [statics.reason],
+			}));
+	for (const c of staticRows)
+		model.collectors.push({
+			side: "static",
+			collector: c.id,
+			status: c.status,
+			rows: c.rows,
+			ms: c.ms,
+			notes: c.notes,
+		});
+	if (isStatic(statics))
+		for (const id of staticExpected)
+			if (!statics.run.collectors.some((c) => c.id === id))
+				model.collectors.push({
+					side: "static",
+					collector: id,
+					status: "absent",
+					rows: 0,
+					ms: 0,
+					notes: ["not reported in run.json"],
+				});
 
 	const read = async <Id extends raw.RawCollectorId>(
 		input: RawSideInput | SideMissing,
@@ -538,5 +596,32 @@ export async function collect(rawDir: string): Promise<Collected> {
 		await read(client, "fluid-icons"),
 		findings,
 	);
+
+	// The static stage: the quest book, the guide and block textures (DESIGN §4).
+	if (isStatic(statics)) {
+		const take = <T>(id: string, result: CollectorRead<T>) => {
+			if (result.invalid > 0) out.invalid[`static/${id}`] = result.invalid;
+			out.errors.push(...result.errors);
+			return result.records;
+		};
+		addQuestBook(
+			model,
+			take("quests", await readStaticCollector(statics, "quests")),
+			take("questlines", await readQuestLines(statics)),
+			findings,
+		);
+		addGuide(
+			model,
+			take("guide", await readStaticCollector(statics, "guide")),
+			findings,
+		);
+		await collectTextures(
+			out.images,
+			model,
+			statics.dir,
+			take("textures", await readStaticCollector(statics, "textures")),
+			findings,
+		);
+	}
 	return out;
 }

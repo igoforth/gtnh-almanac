@@ -61,6 +61,11 @@ export interface BuildReport {
 		structures: number;
 		carvingGroups: number;
 		blocks: number;
+		/** The quest book's quests and chapters, guide pages in every language, `block_textures` rows (M6). */
+		quests: number;
+		questLines: number;
+		guidePages: number;
+		blockTextures: number;
 		categories: Record<string, number>;
 	};
 	invalid: Record<string, number>;
@@ -73,7 +78,7 @@ export interface BuildReport {
 	crossCheck: CrossCheck | null;
 	notes: string[];
 	bytes: number;
-	/** How each side's run ended (gate G1). */
+	/** How each side's run and the static stage ended (gate G1). */
 	sides: Collected["sides"];
 	/** `images.sqlite`, next to `data.sqlite` (DESIGN §5.4). */
 	images: {
@@ -168,6 +173,10 @@ export async function buildRelease({
 			structures: model.structures.size,
 			carvingGroups: model.carving.size,
 			blocks: model.blocks.size,
+			quests: model.quests.size,
+			questLines: model.questLines.size,
+			guidePages: model.guidePages.size,
+			blockTextures: images.textures.size,
 			categories: Object.fromEntries(Object.entries(categories).sort()),
 		},
 		invalid: collected.invalid,

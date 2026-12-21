@@ -3,12 +3,7 @@ import {
 	type Acknowledgement,
 	acknowledgementsHash,
 } from "@gtnh-almanac/gates";
-import {
-	layout,
-	prefixExists,
-	readPointer,
-	type Store,
-} from "@gtnh-almanac/store";
+import { layout, readPointer, type Store } from "@gtnh-almanac/store";
 import {
 	NO_STATIC_STAGE,
 	type RunKeys,
@@ -88,10 +83,9 @@ export async function planRelease(
 		)) !== null;
 	const statics =
 		keys.staticKey === NO_STATIC_STAGE ||
-		(await prefixExists(
-			store,
-			layout.raw(release.id, "static", keys.staticKey),
-		));
+		(await store.head(
+			`${layout.raw(release.id, "static", keys.staticKey)}done`,
+		)) !== null;
 	if (game && statics)
 		return entry("build", "raw input exists for both stages");
 	if (game)

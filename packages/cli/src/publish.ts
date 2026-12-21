@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, rename, stat } from "node:fs/promises";
+import { mkdir, rename, rm, stat } from "node:fs/promises";
 import { dirname } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -77,6 +77,7 @@ export async function pullFile(
 			`${file.key}: sha256 ${sha256}, the pointer records ${file.sha256}`,
 		);
 	await rename(`${path}.part`, path);
+	await rm(packed, { force: true });
 }
 
 export async function uploadFile(

@@ -21,7 +21,9 @@ import {
 export * from "./collectors.ts";
 export * from "./common.ts";
 export * from "./run.ts";
+export * from "./static.ts";
 
+/** The game sides; the static stage writes `static/`, whose files are `RAW_STATIC_COLLECTORS`. */
 export type RawSide = "server" | "client";
 
 export interface RawCollector {

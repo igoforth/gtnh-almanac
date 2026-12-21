@@ -10,6 +10,7 @@ import {
 	type Json,
 	type KeySlot,
 	NBT_IDENTITY_REGISTRIES,
+	type NbtCompound,
 	type raw,
 	recipeIdentity,
 	type SlotSide,
@@ -153,6 +154,89 @@ export interface CarvingRow {
 	members: Set<string>;
 }
 
+/** Where a quest or guide text row comes from (DESIGN §12.5): `pack` is the pack's own quest or guide file. */
+export type TextSource = "pack" | "pack-lang" | "translations";
+
+export interface TextRow {
+	title: string;
+	description: string;
+	source: TextSource;
+}
+
+/** An item or fluid a quest names: its subject ref, amount, and the ore name and data NBT that come with it. */
+export interface QuestItemRow {
+	subject: string;
+	amount: number;
+	ore: string | null;
+	nbt: string | null;
+}
+
+export interface QuestTaskRow {
+	type: string;
+	consume: boolean | null;
+	anyOne: boolean;
+	ignoreNbt: boolean;
+	/** Canonical JSON array of `craft`, `smelt`, `anvil`. */
+	allow: string | null;
+	target: string | null;
+	count: number | null;
+	range: number | null;
+	/** Canonical JSON of alu's location object. */
+	location: string | null;
+	/** Items, then fluids. */
+	items: QuestItemRow[];
+}
+
+export interface QuestRewardRow {
+	type: string;
+	completes: string | null;
+	amount: number | null;
+	levels: boolean | null;
+	items: QuestItemRow[];
+}
+
+export interface QuestRow {
+	main: boolean;
+	visibility: string | null;
+	logic: string;
+	taskLogic: string;
+	repeat: number | null;
+	autoClaim: boolean;
+	icon: string | null;
+	pre: string[];
+	tasks: QuestTaskRow[];
+	rewards: QuestRewardRow[];
+	/** Language → text. */
+	text: Map<string, TextRow>;
+}
+
+export interface QuestLineRow {
+	ordinal: number;
+	visibility: string | null;
+	icon: string | null;
+	text: Map<string, TextRow>;
+	/** In alu's chapter order. */
+	members: { quest: string; x: number; y: number }[];
+}
+
+export interface GuidePageRow {
+	book: string;
+	path: string;
+	lang: string;
+	title: string | null;
+	parent: string | null;
+	position: number | null;
+	/** Canonical JSON, as alu writes the items of a page. */
+	icon: string | null;
+	items: string;
+	quests: string;
+	categories: string;
+	author: string | null;
+	date: string | null;
+	markdown: string;
+	source: TextSource;
+}
+
 interface Resolved {
 	kind: SubjectKind;
 	key: string;
@@ -198,6 +282,12 @@ export class Model {
 	readonly carving = new Map<string, CarvingRow>();
 	/** Item ref → block. */
 	readonly blocks = new Map<string, BlockRow>();
+	/** Quest id → quest (DESIGN §6.6). */
+	readonly quests = new Map<string, QuestRow>();
+	/** Chapter id → chapter. */
+	readonly questLines = new Map<string, QuestLineRow>();
+	/** `<book>\0<path>\0<lang>` → page. */
+	readonly guidePages = new Map<string, GuidePageRow>();
 
 	/** Stack keys NEI lists as entries of their own: their NBT is identity. */
 	readonly neiStacks = new Set<string>();
@@ -314,6 +404,33 @@ export class Model {
 		seen.add(nbt);
 		this.slotNbt.set(item, seen);
 		return { kind: "item", key: item, amount: s.n, nbt };
+	}
+
+	/**
+	 * An item a quest names, registered as a subject: the item, or its stack when the NBT is identity (DESIGN §6.1);
+	 * other NBT stays data. It adds no `items` row: the book names items as written, and a damaged tool named by
+	 * its damage value is not the game's item (§6.1 keys damageable items at meta 0). `known` says whether the game
+	 * data has the item. Unlike a recipe slot, the NBT is not counted for the allowlist candidates.
+	 */
+	namedItem(
+		registry: string,
+		meta: number,
+		nbt: NbtCompound | undefined,
+	): { ref: string; nbt: string | null; known: boolean } {
+		const item = itemKey(registry, meta);
+		const known = meta === WILDCARD_META || this.items.has(item);
+		this.subject("item", item);
+		const data =
+			nbt === undefined || Object.keys(nbt).length === 0
+				? null
+				: canonicalNbt(nbt);
+		if (data === null || meta === WILDCARD_META)
+			return { ref: subjectRef("item", item), nbt: data, known };
+		const key = stackKey(item, data);
+		if (!this.nbtIsIdentity(registry, key))
+			return { ref: subjectRef("item", item), nbt: data, known };
+		this.stack(key, item, data);
+		return { ref: subjectRef("stack", key), nbt: null, known };
 	}
 
 	/**
