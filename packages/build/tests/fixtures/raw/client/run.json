@@ -22,63 +22,63 @@
     {
       "id": "nei-items",
       "status": "complete",
-      "rows": 7,
+      "rows": 8,
       "ms": 3,
       "notes": []
     },
     {
       "id": "names",
       "status": "complete",
-      "rows": 7,
+      "rows": 8,
       "ms": 2,
       "notes": []
     },
     {
       "id": "nei-pages",
       "status": "complete",
-      "rows": 6,
+      "rows": 10,
       "ms": 1,
       "notes": []
     },
     {
       "id": "nei-recipes",
       "status": "partial",
-      "rows": 8,
+      "rows": 13,
       "ms": 9,
       "notes": ["page craftingstation: per-item reading hit its 480 s limit"]
     },
     {
       "id": "tooltips",
       "status": "complete",
-      "rows": 0,
+      "rows": 7,
       "ms": 0,
       "notes": []
     },
     {
       "id": "blocks",
       "status": "complete",
-      "rows": 0,
+      "rows": 4,
       "ms": 0,
       "notes": []
     },
     {
       "id": "structures",
       "status": "complete",
-      "rows": 0,
+      "rows": 2,
       "ms": 0,
       "notes": []
     },
     {
       "id": "icons",
       "status": "complete",
-      "rows": 0,
+      "rows": 9,
       "ms": 0,
       "notes": []
     },
     {
       "id": "fluid-icons",
       "status": "complete",
-      "rows": 0,
+      "rows": 3,
       "ms": 0,
       "notes": []
     }

@@ -8,7 +8,7 @@ import {
 	subjectRef,
 } from "@gtnh-almanac/schema";
 import { type ContentHashes, contentHashes } from "./dump.ts";
-import type { Model } from "./model.ts";
+import { type Model, TOOLTIP_MODES } from "./model.ts";
 
 const bit = (value: boolean) => (value ? 1 : 0);
 const bitOrNull = (value: boolean | null) =>
@@ -192,6 +192,45 @@ export async function writeData(
 			c.rows,
 			c.ms,
 			canonicalJson(c.notes),
+		);
+
+	const tooltip = insert("INSERT INTO tooltips VALUES (?, ?, ?, ?)");
+	for (const [ref, byLang] of byKey(model.tooltips))
+		for (const [lang, t] of byKey(byLang))
+			for (const mode of TOOLTIP_MODES) {
+				const lines = t.modes[mode];
+				if (lines !== undefined) tooltip(id(ref), lang, mode, lines);
+			}
+	const structure = insert(
+		"INSERT INTO structures VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+	);
+	for (const [, st] of byKey(model.structures))
+		structure(
+			id(st.controller),
+			st.tiers,
+			st.maxTier,
+			st.size,
+			st.origin,
+			st.facing,
+			st.palette,
+			st.runs,
+		);
+	const group = insert("INSERT INTO carving_groups VALUES (?, ?)");
+	const member = insert("INSERT INTO carving_members VALUES (?, ?)");
+	for (const [grp, c] of byKey(model.carving)) {
+		group(grp, c.ore);
+		for (const ref of [...c.members].sort(compareStrings)) member(grp, id(ref));
+	}
+	const block = insert("INSERT INTO blocks VALUES (?, ?, ?, ?, ?, ?, ?)");
+	for (const [ref, b] of byKey(model.blocks))
+		block(
+			id(ref),
+			b.color,
+			b.colorTop,
+			b.light,
+			bit(b.falls),
+			b.texture,
+			b.textureTop,
 		);
 	db.exec("COMMIT");
 

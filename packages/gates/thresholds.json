@@ -7,18 +7,17 @@
       "chisel": "chisel",
       "structures": "structurelib"
     },
-    "partialTolerant": []
+    "partialTolerant": ["nei-recipes"]
   },
   "G2": {
-    "neiInvalidRatio": 0.001,
-    "fluidDisplayRegistries": [
-      "NotEnoughItems:neiFluidDisplay",
-      "gregtech:gt.GregTech_FluidDisplay"
-    ]
+    "neiInvalidRatio": 0.001
   },
   "G3": {
     "categoryRecipes": 0.995,
-    "items": 0.999
+    "items": 0.999,
+    "nameCoverageDrop": 0.001,
+    "iconCoverageDrop": 0.005,
+    "tooltipCoverageDrop": 0.01
   },
   "G4": {
     "recipesChange": 0.15,

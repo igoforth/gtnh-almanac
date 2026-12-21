@@ -292,9 +292,9 @@ describe("the fixture build", () => {
 			"nei:com.example.nei.MachineHandler/machine/pulverizer",
 			"nei:craftingstation",
 		]);
-		expect(report.crossCheck).toEqual({
-			"gt:gt.recipe.assembler": 1,
-			"minecraft:crafting": 1,
+		expect(report.crossCheck?.families).toEqual({
+			"minecraft:crafting": { server: 3, nei: 1 },
+			"minecraft:smelting": { server: 1, nei: 0 },
 		});
 		expect(
 			all(

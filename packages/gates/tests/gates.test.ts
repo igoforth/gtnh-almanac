@@ -1,5 +1,6 @@
-import { writeFile } from "node:fs/promises";
+import { copyFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Acknowledgement } from "../src/acknowledged.ts";
 import { passed, runGates } from "../src/run.ts";
@@ -72,6 +73,7 @@ describe("the fixture against itself", () => {
 			"G2",
 			"G3",
 			"G4",
+			"G5",
 			"G7",
 			"G8",
 		]);
@@ -80,6 +82,7 @@ describe("the fixture against itself", () => {
 			G2: "pass",
 			G3: "pass",
 			G4: "pass",
+			G5: "pass",
 			G7: "pass",
 			G8: "pass",
 		});
@@ -87,12 +90,15 @@ describe("the fixture against itself", () => {
 		expect(passed(results)).toBe(true);
 	});
 
-	it("judges only the sides in the thresholds, and names the others", () => {
+	it("judges the client side because it ran, though only the server is required", () => {
 		const g1 = gateOf(gates(fixture), "G1");
 		expect(g1.summary).toBe(
-			"server: 7 collectors, 7 complete, 0 partial, 0 absent, 0 failed",
+			"server: 7 collectors, 7 complete, 0 partial, 0 absent, 0 failed; client: 10 collectors, 9 complete, 1 partial, 0 absent, 0 failed",
 		);
-		expect(g1.details).toContain("not judged (not in G1 sides): client");
+		// The fixture's client marks nei-recipes partial, and its craftingstation page truncated.
+		expect(g1.details).toContain(
+			"client/nei-recipes: partial with 13 rows, 1 nei categories truncated",
+		);
 	});
 
 	it("holds G7 to every key when the game and static input equal S's", () => {
@@ -101,11 +107,18 @@ describe("the fixture against itself", () => {
 		);
 	});
 
-	it("reports name, icon and tooltip coverage as not checked", () => {
-		const g3 = gateOf(gates(fixture), "G3");
-		expect(
-			g3.details.filter((d) => d.includes("coverage: not checked")),
-		).toHaveLength(2);
+	it("reports name, icon and tooltip coverage against S", () => {
+		expect(gateOf(gates(fixture), "G3").details).toEqual([
+			"name-coverage: 14.29% (5 of 35), S 14.29% (5 of 35)",
+			"icon-coverage: 15.38% (6 of 39), S 15.38% (6 of 39)",
+			"tooltip-coverage: 5.71% (2 of 35), S 5.71% (2 of 35)",
+		]);
+	});
+
+	it("opens images.sqlite as a consumer would", () => {
+		expect(gateOf(gates(fixture), "G8").summary).toMatch(
+			/; images\.sqlite: 1 of 1 queries ran$/,
+		);
 	});
 });
 
@@ -211,20 +224,11 @@ describe("G1 completion", () => {
 	it("accepts a partial-tolerant collector only with a truncated category", async () => {
 		const client = (partialTolerant: string[]): Thresholds => ({
 			...thresholds,
-			G1: { ...thresholds.G1, sides: ["client"], partialTolerant },
+			G1: { ...thresholds.G1, partialTolerant },
 		});
-		// The fixture's client marks nei-recipes partial, and its craftingstation page truncated.
 		expect(
 			subjectsOf(gates(fixture, { thresholds: client([]) }), "G1"),
 		).toEqual(["client/nei-recipes"]);
-		const tolerant = gateOf(
-			gates(fixture, { thresholds: client(["nei-recipes"]) }),
-			"G1",
-		);
-		expect(tolerant.status).toBe("pass");
-		expect(tolerant.details).toContain(
-			"client/nei-recipes: partial with 8 rows, 1 nei categories truncated",
-		);
 
 		const untruncated = await buildCandidate(
 			await rawCopy({
@@ -242,8 +246,56 @@ describe("G1 completion", () => {
 		).toEqual([
 			{
 				subject: "client/nei-recipes",
-				detail: "partial with 8 rows, but no nei category is marked truncated",
+				detail: "partial with 13 rows, but no nei category is marked truncated",
 			},
+		]);
+	});
+
+	it("judges a side that ran but did not finish, required or not", async () => {
+		const candidate = await buildCandidate(
+			await rawCopy({ remove: ["client/done"] }),
+		);
+		expect(gateOf(gates(candidate), "G1").failures).toEqual([
+			{
+				subject: "client",
+				detail: "the side wrote a run.json but no done marker",
+			},
+		]);
+	});
+
+	it("fails a side whose run.json says failed, even when its collectors say complete", async () => {
+		const candidate = await buildCandidate(
+			await rawCopy({
+				run: (side, run) => {
+					if (side === "client") run.status = "failed";
+				},
+			}),
+		);
+		expect(subjectsOf(gates(candidate), "G1")).toEqual(["client"]);
+	});
+
+	it("passes a server-only export until the client is required", async () => {
+		const serverOnly = await buildCandidate(
+			await rawCopy({ remove: ["client"] }),
+		);
+		const g1 = gateOf(gates(serverOnly, { same: null, previous: null }), "G1");
+		expect(g1.status).toBe("pass");
+		expect(g1.details).toContain(
+			"not judged (did not run, not required in G1 sides): client",
+		);
+		const required = gateOf(
+			gates(serverOnly, {
+				same: null,
+				previous: null,
+				thresholds: {
+					...thresholds,
+					G1: { ...thresholds.G1, sides: ["server", "client"] },
+				},
+			}),
+			"G1",
+		);
+		expect(required.failures).toEqual([
+			{ subject: "client", detail: "the side did not run" },
 		]);
 	});
 });
@@ -272,7 +324,7 @@ describe("G2 integrity", () => {
 					file === "client/nei-recipes.jsonl" ? [...lines, "{"] : lines,
 			}),
 		);
-		// 1 of the 8 rows the collector reported: 12.5%.
+		// 1 of the 13 rows the collector reported: 7.69%.
 		expect(subjectsOf(gates(candidate), "G2")).toEqual([
 			"invalid-rows:client/nei-recipes",
 		]);
@@ -287,7 +339,7 @@ describe("G2 integrity", () => {
 		);
 		expect(lenient.status).toBe("pass");
 		expect(lenient.details).toContain(
-			"invalid-rows:client/nei-recipes: 1 of 8 rows failed their schema (12.50%), at most 20.00% allowed",
+			"invalid-rows:client/nei-recipes: 1 of 13 rows failed their schema (7.69%), at most 20.00% allowed",
 		);
 	});
 
@@ -357,7 +409,7 @@ describe("G2 integrity", () => {
 		]);
 	});
 
-	it("fails a file without the dataset's application_id or this schema's user_version", async () => {
+	it("fails a file without the dataset's application_id or the user_version it was built with", async () => {
 		const altered = await alteredCopy(
 			fixture,
 			"PRAGMA application_id = 0; PRAGMA user_version = 99;",
@@ -368,11 +420,25 @@ describe("G2 integrity", () => {
 			"user-version",
 		]);
 		expect(gateOf(results, "G2").failures[1]?.detail).toBe(
-			"user_version is 99, expected 1; the candidate is described as user_version 1, the file has 99",
+			"user_version is 99, the candidate is described as 1",
 		);
 		expect(subjectsOf(results, "G8")).toEqual([
 			"application-id",
 			"user-version",
+		]);
+	});
+
+	it("judges a build by the user_version it recorded, and fails one this code does not know", async () => {
+		const newer = await alteredCopy(fixture, "PRAGMA user_version = 2;");
+		const { imagesPath: _images, ...data } = newer;
+		const results = gates({ ...data, userVersion: 2 });
+		expect(gateOf(results, "G8").status).toBe("pass");
+		expect(gateOf(results, "G2").failures).toEqual([
+			{
+				subject: "user-version",
+				detail:
+					"the candidate is described as user_version 2, which this schema (1) does not know",
+			},
 		]);
 	});
 });
@@ -396,7 +462,7 @@ describe("G3 same-release regression", () => {
 			},
 			{
 				subject: "items",
-				detail: "25 items, 89.29% of S's 28; at least 99.90% needed",
+				detail: "33 items, 94.29% of S's 35; at least 99.90% needed",
 			},
 		]);
 	});
@@ -433,6 +499,147 @@ describe("G3 same-release regression", () => {
 		expect(daily.details).toContain(
 			"missing-categories: 1 of S's 11 categories missing, at most 5 allowed: gt:gt.recipe.fusionreactor",
 		);
+	});
+});
+
+describe("G3 coverage", () => {
+	it("fails names, icons and tooltips that fall below S's coverage", async () => {
+		const bare = await buildCandidate(
+			await rawCopy({
+				lines: (file, lines) =>
+					[
+						"client/names.en_US.jsonl",
+						"client/icons.jsonl",
+						"client/fluid-icons.jsonl",
+						"client/tooltips.en_US.jsonl",
+					].includes(file)
+						? []
+						: lines,
+			}),
+		);
+		const g3 = gateOf(gates(bare, { previous: null }), "G3");
+		expect(g3.failures).toEqual([
+			{
+				subject: "name-coverage",
+				detail:
+					"0.00% (0 of 35), S 14.29% (5 of 35); at most 0.10 pp below S allowed",
+			},
+			{
+				subject: "icon-coverage",
+				detail:
+					"0.00% (0 of 39), S 15.38% (6 of 39); at most 0.50 pp below S allowed",
+			},
+			{
+				subject: "tooltip-coverage",
+				detail:
+					"0.00% (0 of 35), S 5.71% (2 of 35); at most 1.00 pp below S allowed",
+			},
+		]);
+	});
+
+	it("allows a drop within the threshold", async () => {
+		// One tooltip fewer: 1 of 35 against S's 2 of 35, a drop of 2.86 pp.
+		const fewer = await buildCandidate(
+			await rawCopy({
+				lines: dropLines("client/tooltips.en_US.jsonl", "gt.blockmachines"),
+			}),
+		);
+		const lenient = {
+			...thresholds,
+			G3: { ...thresholds.G3, tooltipCoverageDrop: 0.03 },
+		};
+		expect(subjectsOf(gates(fewer, { previous: null }), "G3")).toEqual([
+			"tooltip-coverage",
+		]);
+		expect(
+			gateOf(gates(fewer, { previous: null, thresholds: lenient }), "G3")
+				.status,
+		).toBe("pass");
+	});
+
+	it("skips a coverage check while S predates its count", () => {
+		const {
+			namedItems: _named,
+			icons: _icons,
+			...counts
+		} = fixture.report.counts;
+		const old = { ...fixture, report: { ...fixture.report, counts } };
+		const g3 = gateOf(
+			gates(fixture, { same: old as Candidate, previous: null }),
+			"G3",
+		);
+		expect(g3.status).toBe("pass");
+		expect(g3.details).toEqual([
+			"name-coverage: not checked; S has no count for it",
+			"icon-coverage: not checked; S has no count for it",
+			"tooltip-coverage: 5.71% (2 of 35), S 5.71% (2 of 35)",
+		]);
+	});
+});
+
+describe("G5 cross-source", () => {
+	it("reports maps whose server and NEI recipes differ, and families by count", () => {
+		const g5 = gateOf(gates(fixture), "G5");
+		expect(g5).toMatchObject({ status: "pass", hard: true, failures: [] });
+		expect(g5.summary).toBe(
+			"5 GT maps: 4 match, 1 differ, 0 without NEI recipes; 5 of 8 server comparison keys drawn by NEI (62.50%)",
+		);
+		expect(g5.details).toEqual([
+			"gt:gt.recipe.assembler: 4 server, 2 NEI, 1 in both, 1 hidden on the server, 1 NEI pages",
+			"minecraft:crafting: 3 registered, 1 drawn by NEI",
+			"minecraft:smelting: 1 registered, 0 drawn by NEI",
+		]);
+	});
+
+	it("fails a map with server recipes NEI never drew", async () => {
+		const candidate = await buildCandidate(
+			await rawCopy({
+				lines: (file, lines) =>
+					file === "client/nei-recipes.jsonl"
+						? lines.filter((l) => !l.startsWith('{"page":7,'))
+						: lines,
+			}),
+		);
+		const results = gates(candidate, { same: null, previous: null });
+		expect(gateOf(results, "G5").failures).toEqual([
+			{
+				subject: "gt:gt.recipe.fusionreactor",
+				detail:
+					"no NEI recipes: 1 server, 0 NEI, 0 in both, 0 hidden on the server, 1 NEI pages",
+			},
+		]);
+		expect(passed(results)).toBe(false);
+	});
+
+	it("does not fail a map whose server recipes are all hidden from NEI", async () => {
+		const candidate = await buildCandidate(
+			await rawCopy({
+				lines: (file, lines) => {
+					if (file === "client/nei-recipes.jsonl")
+						return lines.filter((l) => !l.startsWith('{"page":7,'));
+					if (file === "server/gregtech-maps.jsonl")
+						return lines.map((l) =>
+							l.includes('"map":"gt.recipe.fusionreactor"')
+								? l.replace('"hidden":false', '"hidden":true')
+								: l,
+						);
+					return lines;
+				},
+			}),
+		);
+		const g5 = gateOf(gates(candidate, { same: null, previous: null }), "G5");
+		expect(g5.status).toBe("pass");
+		expect(g5.details).toContain(
+			"gt:gt.recipe.fusionreactor: 0 server, 0 NEI, 0 in both, 1 hidden on the server, 1 NEI pages",
+		);
+	});
+
+	it("skips without a client export", async () => {
+		const serverOnly = await buildCandidate(
+			await rawCopy({ remove: ["client"] }),
+		);
+		const g5 = gateOf(gates(serverOnly, { same: null, previous: null }), "G5");
+		expect(g5.status).toBe("skip");
 	});
 });
 
@@ -483,6 +690,25 @@ describe("G4 neighbour sanity", () => {
 	});
 
 	it("fails an item count outside ±10% of P's", async () => {
+		// Chisel members and blocks are items of their own: 7 of the fixture's 35.
+		const candidate = await buildCandidate(
+			await rawCopy({
+				lines: (file, lines) =>
+					file === "server/chisel.jsonl" || file === "client/blocks.jsonl"
+						? []
+						: lines,
+			}),
+		);
+		const g4 = gateOf(gates(candidate, { same: null }), "G4");
+		expect(g4.failures).toEqual([
+			{
+				subject: "items",
+				detail: "28 items, -20.00% against P's 35; at most 10.00% either way",
+			},
+		]);
+	});
+
+	it("notes P's missing categories while there are at most five", async () => {
 		const candidate = await buildCandidate(
 			await rawCopy({
 				lines: dropLines(
@@ -492,12 +718,7 @@ describe("G4 neighbour sanity", () => {
 			}),
 		);
 		const g4 = gateOf(gates(candidate, { same: null }), "G4");
-		expect(g4.failures).toEqual([
-			{
-				subject: "items",
-				detail: "25 items, -10.71% against P's 28; at most 10.00% either way",
-			},
-		]);
+		expect(g4.status).toBe("pass");
 		expect(g4.details).toContain(
 			"missing-categories: 1 of P's 11 categories missing, at most 5 allowed: gt:gt.recipe.centrifuge",
 		);
@@ -606,6 +827,34 @@ describe("G8 consumer compatibility", () => {
 		expect(gateOf(results, "G2").status).toBe("pass");
 	});
 
+	it("opens images.sqlite too: a missing table or file fails", async () => {
+		const dir = await tempDir("images");
+		const broken = join(dir, "images.sqlite");
+		await copyFile(fixture.imagesPath as string, broken);
+		const db = new DatabaseSync(broken);
+		db.exec("DROP TABLE icons");
+		db.close();
+		expect(subjectsOf(gates({ ...fixture, imagesPath: broken }), "G8")).toEqual(
+			["images/icons"],
+		);
+		expect(
+			subjectsOf(
+				gates({ ...fixture, imagesPath: join(dir, "missing.sqlite") }),
+				"G8",
+			),
+		).toEqual(["images/open"]);
+	});
+
+	it("fails G2 on integrity problems the build found in images.sqlite", () => {
+		const report = {
+			...fixture.report,
+			images: { ...fixture.report.images, integrity: ["row 3 missing"] },
+		};
+		expect(subjectsOf(gates({ ...fixture, report }), "G2")).toEqual([
+			"images-integrity",
+		]);
+	});
+
 	it("fails G1, G2 and G8 on a file that is not a database, or no file", async () => {
 		const dir = await tempDir("garbage");
 		const garbage = join(dir, "data.sqlite");
@@ -659,7 +908,7 @@ describe("acknowledgements", () => {
 		expect(g3.status).toBe("acknowledged");
 		expect(g3.details.slice(0, 2)).toEqual([
 			"acknowledged gt:gt.recipe.centrifuge: missing; S has 1 recipes",
-			"acknowledged items: 25 items, 89.29% of S's 28; at least 99.90% needed",
+			"acknowledged items: 33 items, 94.29% of S's 35; at least 99.90% needed",
 		]);
 		expect(g3.failures).toHaveLength(2);
 		expect(passed(results)).toBe(true);

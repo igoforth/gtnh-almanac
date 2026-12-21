@@ -6,3 +6,8 @@
 {"page":4,"in":[{"i":{"r":"minecraft:iron_ore","m":0,"n":1}}],"out":[{"i":{"r":"example:dust","m":2032,"n":3}}],"other":[]}
 {"page":5,"in":[{"i":{"r":"minecraft:planks","m":0,"n":1},"grid":4},{"i":{"r":"minecraft:planks","m":0,"n":1},"grid":1},{"i":{"any":[{"r":"minecraft:coal","m":0,"n":1},{"r":"minecraft:coal","m":1,"n":1}],"n":1}}],"out":[{"i":{"r":"minecraft:torch","m":0,"n":4}}],"other":[]}
 {"page":99,"in":[],"out":[{"i":{"r":"minecraft:stick","m":0,"n":1}}],"other":[]}
+{"page":0,"in":[{"i":{"any":[{"f":"molten.steel","l":72},{"f":"water","l":144}],"n":72}},{"i":{"r":"minecraft:stick","m":0,"n":1}}],"out":[{"i":{"r":"minecraft:torch","m":0,"n":1}}],"other":[],"eut":8,"ticks":40}
+{"page":6,"in":[{"i":{"r":"minecraft:dirt","m":0,"n":1}}],"out":[{"i":{"r":"minecraft:clay_ball","m":0,"n":1},"chance":5000},{"i":{"r":"minecraft:sand","m":0,"n":1}}],"other":[],"eut":5,"ticks":128}
+{"page":7,"in":[{"i":{"f":"steam","l":125}},{"i":{"f":"water","l":125}}],"out":[{"i":{"f":"molten.steel","l":125}}],"other":[],"eut":4096,"ticks":32}
+{"page":8,"in":[{"i":{"f":"steam","l":1000}}],"out":[],"other":[],"eut":-32,"ticks":1}
+{"page":9,"in":[{"i":{"r":"minecraft:iron_ingot","m":0,"n":1}}],"out":[{"i":{"r":"minecraft:iron_ingot","m":0,"n":1}}],"other":[],"eut":2,"ticks":10}

@@ -2,9 +2,30 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { type Collected, collect } from "./collect.ts";
+import type { CrossCheck } from "./crosscheck.ts";
+import { writeImages } from "./images.ts";
 import { collectKeys, writeKeys } from "./keys.ts";
 import { NOTICES } from "./notices.ts";
 import { writeData } from "./write.ts";
+
+/** The files a build writes in its output directory. */
+export const BUILD_FILES = {
+	data: "data.sqlite",
+	images: "images.sqlite",
+	keys: "keys.jsonl.zst",
+	report: "report.json",
+} as const;
+
+const fileBytes = (path: string) => {
+	const db = new DatabaseSync(path, { readOnly: true });
+	const { n } = db
+		.prepare(
+			"SELECT page_count * page_size AS n FROM pragma_page_count(), pragma_page_size()",
+		)
+		.get() as { n: number };
+	db.close();
+	return Number(n);
+};
 
 export interface BuildOptions {
 	rawDir: string;
@@ -26,6 +47,20 @@ export interface BuildReport {
 		duplicates: number;
 		slots: number;
 		names: number;
+		/** Items with an en_US name: English name coverage is this over `items` (gate G3). */
+		namedItems: number;
+		/** Items with a tooltip in any language and mode: tooltip coverage is this over `items` (gate G3). */
+		tooltips: number;
+		/**
+		 * Items, stacks and fluids of this build with an icon: icon coverage is this over the items, stack
+		 * subjects and fluid subjects (gate G3).
+		 */
+		icons: number;
+		/** Items, stacks and fluids of this build with an icon gap instead. */
+		iconGaps: number;
+		structures: number;
+		carvingGroups: number;
+		blocks: number;
 		categories: Record<string, number>;
 	};
 	invalid: Record<string, number>;
@@ -34,15 +69,29 @@ export interface BuildReport {
 	integrity: string[];
 	/** Items whose slots carry several distinct data NBT values: candidates for `nbt-identity.json`. */
 	nbtCandidates: string[];
-	/** NEI pages that draw a registry family: recipes seen per family, for gate G5. */
-	crossCheck: Record<string, number>;
+	/** Gate G5's input: server recipes against NEI's pages; `null` when the client side does not count. */
+	crossCheck: CrossCheck | null;
 	notes: string[];
 	bytes: number;
 	/** How each side's run ended (gate G1). */
 	sides: Collected["sides"];
+	/** `images.sqlite`, next to `data.sqlite` (DESIGN §5.4). */
+	images: {
+		/** The file name in the build directory. */
+		file: string;
+		contentHash: string;
+		tableHashes: Record<string, string>;
+		bytes: number;
+		/** Distinct images. */
+		images: number;
+		icons: number;
+		gaps: number;
+		/** Problems `integrity_check` and `foreign_key_check` found; empty for a sound file. */
+		integrity: string[];
+	};
 }
 
-/** Raw input → `data.sqlite`, `keys.jsonl.zst` and `report.json` in `outDir` (DESIGN §3 stage 5). */
+/** Raw input → `data.sqlite`, `images.sqlite`, `keys.jsonl.zst` and `report.json` in `outDir` (DESIGN §3 stage 5). */
 export async function buildRelease({
 	rawDir,
 	outDir,
@@ -59,23 +108,33 @@ export async function buildRelease({
 		["notices", NOTICES],
 		...Object.entries(dataset),
 	]);
-	const dataPath = join(outDir, "data.sqlite");
+	const dataPath = join(outDir, BUILD_FILES.data);
 	const written = await writeData(model, rows, dataPath);
-
 	const db = new DatabaseSync(dataPath, { readOnly: true });
 	const keys = collectKeys(db);
-	const bytes = Number(
-		(
-			db
-				.prepare(
-					"SELECT page_count * page_size AS n FROM pragma_page_count(), pragma_page_size()",
-				)
-				.get() as { n: number }
-		).n,
-	);
 	db.close();
-	await writeKeys(join(outDir, "keys.jsonl.zst"), keys);
+	await writeKeys(join(outDir, BUILD_FILES.keys), keys);
 
+	// images.sqlite carries the same release and build key, so it stands alone next to data.sqlite.
+	const imageRows = new Map(
+		[...rows].filter(([key]) =>
+			["release", "build_key", "notices"].includes(key),
+		),
+	);
+	const imagesPath = join(outDir, BUILD_FILES.images);
+	const { images } = collected;
+	const imagesWritten = await writeImages(images, imageRows, imagesPath);
+
+	// Coverage counts (gate G3): subjects of this build that have a name, tooltip or icon.
+	const inBuild = (refs: Iterable<string>) =>
+		[...refs].filter((ref) => model.subjects.has(ref)).length;
+	const items = (refs: Iterable<string>) =>
+		[...refs].filter(
+			(ref) => ref.startsWith("item:") && model.items.has(ref.slice(5)),
+		).length;
+	const english = [...model.names]
+		.filter(([, byLang]) => byLang.has("en_US"))
+		.map(([ref]) => ref);
 	const subjects: Record<string, number> = {};
 	for (const s of model.subjects.values())
 		subjects[s.kind] = (subjects[s.kind] ?? 0) + 1;
@@ -102,6 +161,13 @@ export async function buildRelease({
 				(n, byLang) => n + byLang.size,
 				0,
 			),
+			namedItems: items(english),
+			tooltips: items(model.tooltips.keys()),
+			icons: inBuild(images.icons.keys()),
+			iconGaps: inBuild(images.gaps.keys()),
+			structures: model.structures.size,
+			carvingGroups: model.carving.size,
+			blocks: model.blocks.size,
 			categories: Object.fromEntries(Object.entries(categories).sort()),
 		},
 		invalid: collected.invalid,
@@ -115,13 +181,23 @@ export async function buildRelease({
 			.filter(([, set]) => set.size > 1)
 			.map(([item]) => item)
 			.sort(),
-		crossCheck: Object.fromEntries(Object.entries(collected.crossCheck).sort()),
+		crossCheck: collected.crossCheck,
 		notes: collected.notes,
 		sides: collected.sides,
-		bytes,
+		bytes: fileBytes(dataPath),
+		images: {
+			file: BUILD_FILES.images,
+			contentHash: imagesWritten.hashes.total,
+			tableHashes: imagesWritten.hashes.tables,
+			bytes: fileBytes(imagesPath),
+			images: images.images.size,
+			icons: images.icons.size,
+			gaps: images.gaps.size,
+			integrity: imagesWritten.integrity,
+		},
 	};
 	await writeFile(
-		join(outDir, "report.json"),
+		join(outDir, BUILD_FILES.report),
 		`${JSON.stringify(report, null, 2)}\n`,
 	);
 	return report;

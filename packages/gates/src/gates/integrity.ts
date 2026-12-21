@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import {
 	APPLICATION_ID,
 	compareStrings,
+	FLUID_DISPLAY_REGISTRIES,
 	SCHEMA_VERSION,
 } from "@gtnh-almanac/schema";
 import { messageOf, pragmaInt } from "../database.ts";
@@ -31,8 +32,9 @@ FROM used GROUP BY registry ORDER BY registry`;
  * G2 integrity (DESIGN §14), from the build report and the database file.
  *
  * Subjects, one per check: `invalid-rows:<side>/<collector>`, `integrity` (integrity_check and
- * foreign_key_check, at build time and on the file), `recipe-collisions`, `category-collisions`,
- * `fluid-display`, `application-id`, `user-version`; `open` when the file cannot be read.
+ * foreign_key_check, at build time and on the file), `images-integrity` (the same for images.sqlite, at build
+ * time), `recipe-collisions`, `category-collisions`, `fluid-display`, `application-id`, `user-version`;
+ * `open` when the file cannot be read.
  */
 export function integrity(
 	db: DatabaseSync,
@@ -111,24 +113,30 @@ export function integrity(
 			`${categories.length} category keys used twice: ${listed(categories, 50)}`,
 		);
 
+	const imageProblems = report.images?.integrity ?? [];
+	if (imageProblems.length > 0)
+		findings.fail(
+			"images-integrity",
+			`${imageProblems.length} problems in images.sqlite: ${listed(
+				imageProblems.map((p) => messageOf(p)),
+				5,
+			)}`,
+		);
+
 	let displayRefs = 0;
-	if (thresholds.fluidDisplayRegistries.length === 0) {
-		findings.note("fluid-display: no registries listed in G2 thresholds");
-	} else {
-		const used = db
-			.prepare(FLUID_DISPLAY_SQL)
-			.all(JSON.stringify(thresholds.fluidDisplayRegistries)) as {
-			registry: string;
-			refs: number;
-			recipes: number;
-		}[];
-		for (const u of used) {
-			displayRefs += u.refs;
-			findings.fail(
-				"fluid-display",
-				`${u.refs} slot references in ${u.recipes} recipes to ${u.registry}`,
-			);
-		}
+	const used = db
+		.prepare(FLUID_DISPLAY_SQL)
+		.all(JSON.stringify([...FLUID_DISPLAY_REGISTRIES])) as {
+		registry: string;
+		refs: number;
+		recipes: number;
+	}[];
+	for (const u of used) {
+		displayRefs += u.refs;
+		findings.fail(
+			"fluid-display",
+			`${u.refs} slot references in ${u.recipes} recipes to ${u.registry}`,
+		);
 	}
 
 	const applicationId = pragmaInt(db, "application_id");
@@ -137,16 +145,18 @@ export function integrity(
 			"application-id",
 			`application_id is ${applicationId}, expected ${APPLICATION_ID}`,
 		);
+	// A build is judged against the schema it was written with, so a retired release keeps passing
+	// (DESIGN §5.6); a schema newer than this code is unknown.
 	const userVersion = pragmaInt(db, "user_version");
-	if (userVersion !== SCHEMA_VERSION)
+	if (candidate.userVersion < 1 || candidate.userVersion > SCHEMA_VERSION)
 		findings.fail(
 			"user-version",
-			`user_version is ${userVersion}, expected ${SCHEMA_VERSION}`,
+			`the candidate is described as user_version ${candidate.userVersion}, which this schema (${SCHEMA_VERSION}) does not know`,
 		);
 	if (candidate.userVersion !== userVersion)
 		findings.fail(
 			"user-version",
-			`the candidate is described as user_version ${candidate.userVersion}, the file has ${userVersion}`,
+			`user_version is ${userVersion}, the candidate is described as ${candidate.userVersion}`,
 		);
 
 	const summary = [

@@ -1,0 +1,4 @@
+{"block":{"r":"minecraft:planks","m":0},"color":10255182,"texture":"minecraft:planks_oak","falls":false,"light":0}
+{"block":{"r":"minecraft:sand","m":0},"color":14406560,"texture":"minecraft:sand","falls":true,"light":0}
+{"block":{"r":"minecraft:glowstone","m":0},"color":11300181,"texture":"minecraft:glowstone","falls":false,"light":15}
+{"block":{"r":"minecraft:grass","m":0},"color":7697781,"top":7979098,"texture":"minecraft:grass_side","textureTop":"minecraft:grass_top","falls":false,"light":0}

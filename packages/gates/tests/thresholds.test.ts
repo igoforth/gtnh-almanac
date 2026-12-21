@@ -3,15 +3,15 @@ import { modOf } from "../src/gates/completion.ts";
 import { readThresholds, Thresholds } from "../src/thresholds.ts";
 
 describe("thresholds.json", () => {
-	it("parses, and judges the server side only", () => {
+	it("parses, requires the server side and tolerates partial NEI recipes", () => {
 		const t = readThresholds();
 		expect(t.G1.sides).toEqual(["server"]);
-		expect(t.G2.fluidDisplayRegistries).toContain(
-			"NotEnoughItems:neiFluidDisplay",
-		);
-		expect(t.G2.fluidDisplayRegistries).toContain(
-			"gregtech:gt.GregTech_FluidDisplay",
-		);
+		expect(t.G1.partialTolerant).toEqual(["nei-recipes"]);
+		expect(t.G3).toMatchObject({
+			nameCoverageDrop: 0.001,
+			iconCoverageDrop: 0.005,
+			tooltipCoverageDrop: 0.01,
+		});
 	});
 
 	it("rejects a ratio above 1, an unknown side and unknown keys", () => {

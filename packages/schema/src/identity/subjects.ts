@@ -46,3 +46,13 @@ export function choiceKey(memberRefs: readonly string[]): string {
 export const NBT_IDENTITY_REGISTRIES: ReadonlySet<string> = new Set(
 	nbtIdentity.registries,
 );
+
+/**
+ * Item registries that stand for a fluid by its runtime id: NEI's fluid display and GT's (the latter's name
+ * inferred from GT5U's `GT_Generic_Item` naming). The exporter resolves them to fluid names (DESIGN §6.2); the
+ * builder leaves any that remain out of the item catalog, and gate G2 fails a slot that references one.
+ */
+export const FLUID_DISPLAY_REGISTRIES: ReadonlySet<string> = new Set([
+	"NotEnoughItems:neiFluidDisplay",
+	"gregtech:gt.GregTech_FluidDisplay",
+]);

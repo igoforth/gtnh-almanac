@@ -25,19 +25,26 @@ const exists = (path: string) =>
 		() => false,
 	);
 
+/** A side that does not count: `absent` without a run.json, `unfinished` with one but no `done` marker. */
+export interface SideMissing {
+	status: "absent" | "unfinished";
+	reason: string;
+}
+
 /**
  * One side of a raw export. A side counts only when `done` exists (DESIGN §7); when it does not count,
- * the reason is returned instead.
+ * why is returned instead.
  */
 export async function readSide(
 	rawDir: string,
 	side: raw.RawSide,
-): Promise<RawSideInput | string> {
+): Promise<RawSideInput | SideMissing> {
 	const dir = join(rawDir, side);
 	const runPath = join(dir, "run.json");
-	if (!(await exists(runPath))) return "the side did not run";
+	if (!(await exists(runPath)))
+		return { status: "absent", reason: "the side did not run" };
 	if (!(await exists(join(dir, "done"))))
-		return "the side wrote no done marker";
+		return { status: "unfinished", reason: "the side wrote no done marker" };
 	const parsed = raw.Run.safeParse(JSON.parse(await readFile(runPath, "utf8")));
 	if (!parsed.success)
 		throw new Error(`${runPath} is invalid: ${z.prettifyError(parsed.error)}`);
@@ -63,7 +70,8 @@ async function openLines(base: string): Promise<AsyncIterable<string> | null> {
 	return null;
 }
 
-const MAX_ERRORS = 5;
+/** How many validation errors per collector the report keeps. */
+export const MAX_ERRORS = 5;
 
 /** Reads and validates one collector's records; invalid rows are counted and left out (gate G2 judges them). */
 export async function readCollector<Id extends raw.RawCollectorId>(

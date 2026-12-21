@@ -5,3 +5,4 @@
 {"item":{"r":"minecraft:planks","m":0,"n":1},"name":"Oak Wood Planks","unlocalized":"tile.wood.oak"}
 {"item":{"r":"minecraft:stick","m":0,"n":1},"name":"Stick","unlocalized":"item.stick"}
 {"fluid":"molten.steel","name":"Molten Steel","unlocalized":"fluid.molten.steel"}
+{"item":{"r":"NotEnoughItems:neiFluidDisplay","m":137,"n":1},"name":"Water","unlocalized":"fluid.tile.water"}

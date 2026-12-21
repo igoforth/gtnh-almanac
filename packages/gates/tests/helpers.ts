@@ -21,7 +21,7 @@ import type {
 	RunKeys,
 } from "../src/types.ts";
 
-/** The builder's hand-written raw fixture: both sides, every M2 collector. */
+/** The builder's hand-written raw fixture: both sides, every collector. */
 export const FIXTURE_RAW = join(
 	import.meta.dirname,
 	"..",
@@ -46,7 +46,7 @@ export interface RawEdits {
 	lines?: (file: string, lines: string[]) => string[];
 	/** Edits a side's parsed `run.json` in place. */
 	run?: (side: Side, run: RunJson) => void;
-	/** Paths to delete, relative to the raw dir, such as `server/done`. */
+	/** Paths to delete, relative to the raw dir, such as `server/done` or a whole side, `client`. */
 	remove?: string[];
 }
 
@@ -72,7 +72,8 @@ export async function rawCopy(edits: RawEdits = {}): Promise<string> {
 			}
 		}
 	}
-	for (const path of edits.remove ?? []) await rm(join(dir, path));
+	for (const path of edits.remove ?? [])
+		await rm(join(dir, path), { recursive: true });
 	return dir;
 }
 
@@ -99,6 +100,7 @@ export async function buildCandidate(
 		report,
 		keys: await readKeys(join(outDir, "keys.jsonl.zst")),
 		dbPath: join(outDir, "data.sqlite"),
+		imagesPath: join(outDir, report.images.file),
 	};
 }
 

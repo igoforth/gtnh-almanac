@@ -57,16 +57,65 @@ function neighbourChecks(
 		);
 }
 
+/** A share of a build's subjects, as a count over a total. */
+interface Share {
+	covered: number;
+	of: number;
+}
+
+/**
+ * The coverage sub-checks of G3: each returns `null` for a build published before its count existed. Name
+ * and tooltip coverage are over items; icon coverage is over items, stacks and fluids, the kinds an icon has.
+ */
+const COVERAGE: readonly {
+	subject: string;
+	drop: (t: Thresholds["G3"]) => number;
+	share: (r: BuildReport) => Share | null;
+}[] = [
+	{
+		subject: "name-coverage",
+		drop: (t) => t.nameCoverageDrop,
+		share: (r) => counted(r.counts.namedItems, r.counts.items),
+	},
+	{
+		subject: "icon-coverage",
+		drop: (t) => t.iconCoverageDrop,
+		share: (r) =>
+			counted(
+				r.counts.icons,
+				r.counts.items +
+					(r.counts.subjects.stack ?? 0) +
+					(r.counts.subjects.fluid ?? 0),
+			),
+	},
+	{
+		subject: "tooltip-coverage",
+		drop: (t) => t.tooltipCoverageDrop,
+		share: (r) => counted(r.counts.tooltips, r.counts.items),
+	},
+];
+
+function counted(covered: unknown, of: number): Share | null {
+	return typeof covered === "number" ? { covered, of } : null;
+}
+
+const fraction = ({ covered, of }: Share) => (of === 0 ? 0 : covered / of);
+const shareText = (s: Share) =>
+	`${percent(fraction(s))} (${s.covered} of ${s.of})`;
+const points = (ratio: number) => `${(ratio * 100).toFixed(2)} pp`;
+
 const totals = (report: BuildReport) =>
 	`${sortedCategories(report).length} categories, ${report.counts.recipes} recipes, ${report.counts.items} items`;
 
 /**
  * G3 same-release regression against S (DESIGN §14). Per category of S, recipes ≥ `G3.categoryRecipes` of S's
- * and none missing; items ≥ `G3.items` of S's. The rolling `daily` release is judged with the G4 checks in
- * place of these, because dailies move week to week (DESIGN §15.2).
+ * and none missing; items ≥ `G3.items` of S's; English name, icon and tooltip coverage no further below S's
+ * than their `G3.*CoverageDrop`. A coverage check is skipped while S predates its count. The rolling `daily`
+ * release is judged with the G4 checks in place of these, because dailies move week to week (DESIGN §15.2).
  *
- * Subjects: the category key (for example `gt:gt.recipe.assembler`) and `items`; for `daily`, the G4
- * subjects `recipes`, `missing-categories` and `items`.
+ * Subjects: the category key (for example `gt:gt.recipe.assembler`), `items`, `name-coverage`,
+ * `icon-coverage` and `tooltip-coverage`; for `daily`, the G4 subjects `recipes`, `missing-categories` and
+ * `items`.
  */
 export function sameRelease(
 	candidate: Candidate,
@@ -107,12 +156,24 @@ export function sameRelease(
 	);
 	if (added.length > 0)
 		findings.note(`${added.length} categories not in S: ${listed(added)}`);
-	findings.note(
-		"name coverage: not checked; the build report has no count of items with an en_US name",
-	);
-	findings.note(
-		"icon and tooltip coverage: not checked; the build has no icons or tooltips",
-	);
+	for (const check of COVERAGE) {
+		const before = check.share(s);
+		const now = check.share(c);
+		if (before === null || now === null) {
+			findings.note(
+				`${check.subject}: not checked; ${before === null ? "S" : "the candidate"} has no count for it`,
+			);
+			continue;
+		}
+		const drop = check.drop(t);
+		const line = `${shareText(now)}, S ${shareText(before)}`;
+		if (fraction(now) < fraction(before) - drop)
+			findings.fail(
+				check.subject,
+				`${line}; at most ${points(drop)} below S allowed`,
+			);
+		else findings.note(`${check.subject}: ${line}`);
+	}
 	return { findings, summary };
 }
 

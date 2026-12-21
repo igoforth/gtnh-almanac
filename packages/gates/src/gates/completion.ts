@@ -3,7 +3,8 @@ import type { BuildReport } from "@gtnh-almanac/build";
 import { Findings } from "../findings.ts";
 import type { Thresholds } from "../thresholds.ts";
 
-type Side = "server" | "client" | "static";
+const SIDES = ["server", "client", "static"] as const;
+type Side = (typeof SIDES)[number];
 type Status = "complete" | "partial" | "failed" | "absent";
 
 type CollectorRow = {
@@ -36,14 +37,21 @@ export function modOf(
 const sourceOf = (collector: string) =>
 	collector.startsWith("nei-") ? "nei" : "registry";
 
+/** Why a side whose run does not count fails, by its state in the build report. */
+const SIDE_FAILURES: Readonly<Record<string, string>> = {
+	failed: "run.json status is failed",
+	unfinished: "the side wrote a run.json but no done marker",
+	absent: "the side did not run",
+};
+
 /**
- * G1 completion (DESIGN §14), from the `collectors` table. For each side in `thresholds.G1.sides`, every
- * collector is `complete`; `absent` only where its mod is not loaded on that side; `partial` only when it is
- * partial-tolerant and a category of its source is marked `truncated`.
+ * G1 completion (DESIGN §14), from the build report's side states and the `collectors` table. A side is judged
+ * when it is listed in `thresholds.G1.sides` or left a run.json. A judged side ran to `done` with status `ok`,
+ * and every collector is `complete`; `absent` only where its mod is not loaded on that side; `partial` only
+ * when it is partial-tolerant and a category of its source is marked `truncated`.
  *
- * Subjects: `<side>/<collector>` for one collector; `<side>` when the side did not run at all (every
- * collector `absent`, which is how the build records a side with no `done` marker); `open` when the file
- * cannot be read.
+ * Subjects: `<side>` for the side as a whole (did not run, no `done`, status failed, or every collector
+ * `absent`); `<side>/<collector>` for one collector; `open` when the file cannot be read.
  */
 export function completion(
 	db: DatabaseSync,
@@ -51,19 +59,6 @@ export function completion(
 	sides?: BuildReport["sides"],
 ): { findings: Findings; summary: string } {
 	const findings = new Findings();
-	// "Both sides wrote `done` with `status: ok`": a run.json that says failed fails its side, even when its
-	// collectors say complete.
-	for (const side of thresholds.sides) {
-		const state = sides?.[side as "server" | "client"];
-		if (state !== undefined && state.status !== "ok") {
-			findings.fail(
-				side,
-				state.status === "failed"
-					? "run.json status is failed"
-					: `the side does not count: ${state.reason}`,
-			);
-		}
-	}
 	const rows = db
 		.prepare(
 			"SELECT side, collector, status, rows FROM collectors ORDER BY side, collector",
@@ -89,13 +84,18 @@ export function completion(
 			).n,
 		);
 
-	const expected = new Set<string>(thresholds.sides);
+	const required = new Set<Side>(thresholds.sides);
+	// The report records server and client; a side it does not record (static) is judged only when required.
+	const stateOf = (side: Side): string | undefined =>
+		side === "static" ? undefined : sides?.[side]?.status;
+	const judged = SIDES.filter(
+		(side) =>
+			required.has(side) ||
+			(stateOf(side) !== undefined && stateOf(side) !== "absent"),
+	);
 	const tolerant = new Set(thresholds.partialTolerant);
-	const ignored = [
-		...new Set(rows.map((r) => r.side).filter((s) => !expected.has(s))),
-	];
 	const parts: string[] = [];
-	for (const side of thresholds.sides) {
+	for (const side of judged) {
 		const own = rows.filter((r) => r.side === side);
 		const tally: Record<Status, number> = {
 			complete: 0,
@@ -107,12 +107,21 @@ export function completion(
 		parts.push(
 			`${side}: ${own.length} collectors, ${tally.complete} complete, ${tally.partial} partial, ${tally.absent} absent, ${tally.failed} failed`,
 		);
+		const state = stateOf(side);
+		if (state !== undefined && state !== "ok") {
+			findings.fail(
+				side,
+				SIDE_FAILURES[state] ?? `the side does not count (${state})`,
+			);
+			// A side that never reached `done` has every collector absent; the side failure says it all.
+			if (state !== "failed") continue;
+		}
 		if (own.every((r) => r.status === "absent")) {
 			findings.fail(
 				side,
 				own.length === 0
-					? "the side did not run: no collectors recorded"
-					: `the side did not run: all ${own.length} collectors absent`,
+					? "no collectors recorded"
+					: `all ${own.length} collectors absent`,
 			);
 			continue;
 		}
@@ -149,7 +158,12 @@ export function completion(
 			}
 		}
 	}
-	if (ignored.length > 0)
-		findings.note(`not judged (not in G1 sides): ${ignored.join(", ")}`);
+	const skipped = SIDES.filter(
+		(side) => !judged.includes(side) && rows.some((r) => r.side === side),
+	);
+	if (skipped.length > 0)
+		findings.note(
+			`not judged (did not run, not required in G1 sides): ${skipped.join(", ")}`,
+		);
 	return { findings, summary: parts.join("; ") };
 }

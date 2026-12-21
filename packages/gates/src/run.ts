@@ -4,6 +4,7 @@ import { messageOf, openReadOnly } from "./database.ts";
 import { Findings, judge, skip } from "./findings.ts";
 import { completion } from "./gates/completion.ts";
 import { consumer } from "./gates/consumer.ts";
+import { crossSource } from "./gates/crosssource.ts";
 import { integrity } from "./gates/integrity.ts";
 import { previousRelease, sameRelease } from "./gates/regression.ts";
 import { keyStability, stabilitySkip } from "./gates/stability.ts";
@@ -27,8 +28,9 @@ interface Found {
 
 const NO_SAME = "no published build of this release (S)";
 const NO_PREVIOUS = "no published build of the previous release (P)";
+const NO_CLIENT = "no NEI pages to compare: the client side did not count";
 
-/** Runs G1–G4, G7 and G8 on a candidate build, in that order (DESIGN §14). */
+/** Runs G1–G5, G7 and G8 on a candidate build, in that order (DESIGN §14). */
 export function runGates({
 	candidate,
 	same,
@@ -79,6 +81,11 @@ export function runGates({
 		}
 	};
 
+	const crossChecked = (): GateResult => {
+		const found = crossSource(candidate);
+		return found === null ? skip("G5", NO_CLIENT) : gate("G5", found);
+	};
+
 	const stability = (): GateResult => {
 		if (same === null) return skip("G7", NO_SAME);
 		const why = stabilitySkip(candidate, same);
@@ -95,8 +102,12 @@ export function runGates({
 		previous === null
 			? skip("G4", NO_PREVIOUS)
 			: gate("G4", previousRelease(candidate, previous, thresholds.G4)),
+		crossChecked(),
 		stability(),
-		gate("G8", consumer(candidate.dbPath)),
+		gate(
+			"G8",
+			consumer(candidate.dbPath, candidate.userVersion, candidate.imagesPath),
+		),
 	];
 }
 

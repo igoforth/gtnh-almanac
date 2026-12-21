@@ -22,9 +22,11 @@ export interface Baseline {
 export interface Candidate extends Baseline {
 	/** The new `data.sqlite`, uncompressed and local. */
 	dbPath: string;
+	/** The new `images.sqlite`, uncompressed and local; G8 opens it too when given. */
+	imagesPath?: string;
 }
 
-export type GateId = "G1" | "G2" | "G3" | "G4" | "G7" | "G8";
+export type GateId = "G1" | "G2" | "G3" | "G4" | "G5" | "G7" | "G8";
 
 /** One failing check. `subject` is what an acknowledgement matches on; `detail` holds counts, keys and names only. */
 export interface Failure {

@@ -1,0 +1,3 @@
+{"group":"marble","ore":"blockMarble","members":[{"r":"chisel:marble","m":0},{"r":"chisel:marble","m":1}]}
+{"group":"iron_block","members":[{"r":"minecraft:iron_block","m":0},{"r":"chisel:iron","m":3}]}
+{"group":"marble","members":[{"r":"chisel:marble","m":2},{"r":"chisel:marble","m":0}]}

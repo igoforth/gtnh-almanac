@@ -1,4 +1,5 @@
 import {
+	type ComparisonSlot,
 	canonicalJson,
 	canonicalNbt,
 	choiceKey,
@@ -111,6 +112,47 @@ export interface RecipeFields {
 	hidden?: boolean | undefined;
 }
 
+export const TOOLTIP_MODES = ["plain", "shift", "ctrl"] as const;
+export type TooltipMode = (typeof TOOLTIP_MODES)[number];
+
+/** One subject's tooltip in one language: canonical JSON lines per mode it has. */
+export interface TooltipRow {
+	/** Canonical JSON of the whole record, so the smallest of several wins whatever their order. */
+	content: string;
+	modes: Partial<Record<TooltipMode, string>>;
+}
+
+export interface StructureRow {
+	controller: string;
+	/** Canonical JSON, sorted ascending: with `controller`, the row's key. */
+	tiers: string;
+	maxTier: number;
+	size: string;
+	origin: string;
+	facing: string;
+	/** Canonical JSON array of item keys; entry 0 is air. */
+	palette: string;
+	runs: string;
+	content: string;
+}
+
+export interface BlockRow {
+	color: number;
+	colorTop: number | null;
+	light: number;
+	falls: boolean;
+	texture: string;
+	textureTop: string | null;
+	content: string;
+}
+
+export interface CarvingRow {
+	/** The smallest ore name any record of the group gave, so record order cannot change it. */
+	ore: string | null;
+	/** Member item refs. */
+	members: Set<string>;
+}
+
 interface Resolved {
 	kind: SubjectKind;
 	key: string;
@@ -148,6 +190,14 @@ export class Model {
 	readonly recipes = new Map<string, RecipeRow>();
 	readonly mods = new Map<string, ModRow>();
 	readonly collectors: CollectorRow[] = [];
+	/** Subject ref → language → tooltip. */
+	readonly tooltips = new Map<string, Map<string, TooltipRow>>();
+	/** `<controller ref> <tiers>` → structure. */
+	readonly structures = new Map<string, StructureRow>();
+	/** Chisel group → its ore and members. */
+	readonly carving = new Map<string, CarvingRow>();
+	/** Item ref → block. */
+	readonly blocks = new Map<string, BlockRow>();
 
 	/** Stack keys NEI lists as entries of their own: their NBT is identity. */
 	readonly neiStacks = new Set<string>();
@@ -264,6 +314,52 @@ export class Model {
 		seen.add(nbt);
 		this.slotNbt.set(item, seen);
 		return { kind: "item", key: item, amount: s.n, nbt };
+	}
+
+	/**
+	 * A stack's subject computed without registering anything: the item, or the stack when its NBT is identity.
+	 * `null` for the wildcard meta and for NBT that is data, which names no subject of its own.
+	 */
+	identify(s: raw.StackForm): { kind: "item" | "stack"; key: string } | null {
+		if (s.m === WILDCARD_META) return null;
+		const item = itemKey(s.r, s.m);
+		const nbt = nbtOf(s);
+		if (nbt === null) return { kind: "item", key: item };
+		const key = stackKey(item, nbt);
+		return this.nbtIsIdentity(s.r, key) ? { kind: "stack", key } : null;
+	}
+
+	/**
+	 * A slot as gate G5 compares it (DESIGN §6.4), computed without registering anything: the refs of what can
+	 * fill it and its amount, a zero-size stack counting as 1. An ore slot is its registered members, or the ore
+	 * itself when the dictionary has none; an alternative list is its members.
+	 */
+	comparisonSlot(slot: raw.Slot): ComparisonSlot {
+		const i = slot.i;
+		const ref = (m: raw.StackForm | raw.FluidForm) => {
+			const r = this.member(m);
+			return subjectRef(r.kind, r.key);
+		};
+		let refs: string[];
+		let amount: number;
+		if ("f" in i) {
+			refs = [subjectRef("fluid", i.f)];
+			amount = i.l;
+		} else if ("any" in i) {
+			const members =
+				i.ore === undefined ? undefined : this.oreMembers.get(i.ore);
+			refs =
+				i.ore === undefined
+					? i.any.map(ref)
+					: members === undefined || members.size === 0
+						? [subjectRef("ore", i.ore)]
+						: [...members.keys()].map((k) => subjectRef("item", k));
+			amount = i.n;
+		} else {
+			refs = [ref(i)];
+			amount = i.n;
+		}
+		return { refs, amount: amount === 0 ? 1 : amount };
 	}
 
 	/** A member of an alternative list: its subject, computed without registering it. A wildcard member stays `<registry>@32767`. */
@@ -485,5 +581,46 @@ export class Model {
 		if (existing === undefined || name < existing.name)
 			byLang.set(lang, { name, source: "game" });
 		this.names.set(ref, byLang);
+	}
+
+	/** Keeps the smallest of several records for one subject and language, so record order cannot change it. */
+	addTooltip(ref: string, lang: string, row: TooltipRow): void {
+		const byLang = this.tooltips.get(ref) ?? new Map<string, TooltipRow>();
+		const existing = byLang.get(lang);
+		if (existing === undefined || row.content < existing.content)
+			byLang.set(lang, row);
+		this.tooltips.set(ref, byLang);
+	}
+
+	/** Adds a structure; `false` when a different record already had its controller and tiers (the smallest is kept). */
+	addStructure(row: StructureRow): boolean {
+		const key = `${row.controller}\u0000${row.tiers}`;
+		const existing = this.structures.get(key);
+		if (existing === undefined) {
+			this.structures.set(key, row);
+			return true;
+		}
+		if (row.content < existing.content) this.structures.set(key, row);
+		return existing.content === row.content;
+	}
+
+	addCarving(
+		group: string,
+		ore: string | null,
+		members: readonly { r: string; m: number }[],
+	): void {
+		const row = this.carving.get(group) ?? { ore, members: new Set<string>() };
+		if (ore !== null && (row.ore === null || ore < row.ore)) row.ore = ore;
+		for (const m of members)
+			row.members.add(subjectRef("item", this.item(m.r, m.m)));
+		this.carving.set(group, row);
+	}
+
+	/** Adds a block under its item; the smallest of several records is kept. */
+	addBlock(registry: string, meta: number, row: BlockRow): void {
+		const ref = subjectRef("item", this.item(registry, meta));
+		const existing = this.blocks.get(ref);
+		if (existing === undefined || row.content < existing.content)
+			this.blocks.set(ref, row);
 	}
 }

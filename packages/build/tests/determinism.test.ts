@@ -23,6 +23,12 @@ describe("determinism (G6)", () => {
 				await readFile(join(b, "keys.jsonl.zst")),
 			),
 		).toBe(true);
+		expect(ra.images.contentHash).toBe(rb.images.contentHash);
+		expect(
+			(await readFile(join(a, "images.sqlite"))).equals(
+				await readFile(join(b, "images.sqlite")),
+			),
+		).toBe(true);
 	});
 
 	it.each([1, 2, 3])(
@@ -38,6 +44,8 @@ describe("determinism (G6)", () => {
 			const out = await tempDir("shuffled");
 			const report = await buildRelease({ rawDir: shuffled, outDir: out });
 			expect(report.contentHash).toBe(reference.contentHash);
+			expect(report.images.contentHash).toBe(reference.images.contentHash);
+			expect(report.crossCheck).toEqual(reference.crossCheck);
 			expect((await readFile(join(out, "data.sqlite"))).length).toBeGreaterThan(
 				0,
 			);

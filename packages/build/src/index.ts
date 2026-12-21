@@ -1,5 +1,17 @@
-export { type BuildOptions, type BuildReport, buildRelease } from "./build.ts";
-export { type ContentHashes, contentHashes, dumpLines } from "./dump.ts";
+export {
+	BUILD_FILES,
+	type BuildOptions,
+	type BuildReport,
+	buildRelease,
+} from "./build.ts";
+export type { SideState } from "./collect.ts";
+export type { CrossCheck, MapCrossCheck } from "./crosscheck.ts";
+export {
+	type ContentHashes,
+	contentHashes,
+	dumpLines,
+	dumpTables,
+} from "./dump.ts";
 export {
 	type BuildKeys,
 	type Changes,

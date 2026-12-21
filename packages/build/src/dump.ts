@@ -73,20 +73,73 @@ export const DUMP_TABLES: readonly { table: string; sql: string }[] = [
 		sql: `SELECT r.key AS recipe, sl.side, sl.slot, ${ref("s")} AS subject, sl.amount, sl.consumed, sl.chance, sl.nbt
       FROM slots sl JOIN recipes r ON r.id = sl.recipe JOIN subjects s ON s.id = sl.subject ORDER BY r.key, sl.side, sl.slot`,
 	},
+	{
+		table: "tooltips",
+		sql: `SELECT ${ref("s")} AS subject, t.lang, t.mode, t.lines
+      FROM tooltips t JOIN subjects s ON s.id = t.subject ORDER BY s.kind, s.key, t.lang, t.mode`,
+	},
+	{
+		table: "structures",
+		sql: `SELECT ${ref("s")} AS controller, st.tiers, st.max_tier, st.size, st.origin, st.facing, st.palette, st.runs
+      FROM structures st JOIN subjects s ON s.id = st.controller ORDER BY s.kind, s.key, st.tiers`,
+	},
+	{
+		table: "carving_groups",
+		sql: "SELECT grp, ore FROM carving_groups ORDER BY grp",
+	},
+	{
+		table: "carving_members",
+		sql: `SELECT cm.grp, ${ref("s")} AS subject
+      FROM carving_members cm JOIN subjects s ON s.id = cm.subject ORDER BY cm.grp, s.kind, s.key`,
+	},
+	{
+		table: "blocks",
+		sql: `SELECT ${ref("s")} AS subject, b.color, b.color_top, b.light, b.falls, b.texture, b.texture_top
+      FROM blocks b JOIN subjects s ON s.id = b.subject ORDER BY s.kind, s.key`,
+	},
 ];
 
-/** Canonical dump lines `[table, ...values]`, optionally for one table only. */
+/**
+ * `images.sqlite`'s content tables in dump order (DESIGN §5.7): image sha256s, icons, gaps and block
+ * textures. The PNG bytes enter through their sha256.
+ */
+export const IMAGE_DUMP_TABLES: readonly { table: string; sql: string }[] = [
+	{ table: "images", sql: "SELECT sha256 FROM images ORDER BY sha256" },
+	{
+		table: "icons",
+		sql: "SELECT kind, key, image FROM icons ORDER BY kind, key",
+	},
+	{
+		table: "icon_gaps",
+		sql: "SELECT kind, key, reason FROM icon_gaps ORDER BY kind, key",
+	},
+	{
+		table: "block_textures",
+		sql: "SELECT texture, image, frames FROM block_textures ORDER BY texture",
+	},
+];
+
+/** The dump tables of whichever database this is: `images.sqlite` has an `icons` table, `data.sqlite` does not. */
+export function dumpTables(db: DatabaseSync) {
+	const images = db
+		.prepare(
+			"SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'icons'",
+		)
+		.get();
+	return images === undefined ? DUMP_TABLES : IMAGE_DUMP_TABLES;
+}
+
+/** Canonical dump lines `[table, ...values]` of `data.sqlite` or `images.sqlite`, optionally for one table only. */
 export function* dumpLines(
 	db: DatabaseSync,
 	table?: string,
 ): Generator<string> {
+	const all = dumpTables(db);
 	const tables =
-		table === undefined
-			? DUMP_TABLES
-			: DUMP_TABLES.filter((t) => t.table === table);
+		table === undefined ? all : all.filter((t) => t.table === table);
 	if (tables.length === 0)
 		throw new Error(
-			`no content table ${table}; tables: ${DUMP_TABLES.map((t) => t.table).join(", ")}`,
+			`no content table ${table}; tables: ${all.map((t) => t.table).join(", ")}`,
 		);
 	for (const t of tables) {
 		const statement = db.prepare(t.sql);
@@ -107,7 +160,7 @@ export interface ContentHashes {
 export function contentHashes(db: DatabaseSync): ContentHashes {
 	const total = createHash("sha256");
 	const tables: Record<string, string> = {};
-	for (const { table } of DUMP_TABLES) {
+	for (const { table } of dumpTables(db)) {
 		const hash = createHash("sha256");
 		for (const line of dumpLines(db, table)) {
 			total.update(`${line}\n`, "utf8");

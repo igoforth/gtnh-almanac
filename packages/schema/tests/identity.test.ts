@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../src/canonical.ts";
 import { neiCategoryKeys } from "../src/identity/category.ts";
 import {
+	comparisonKey,
+	type RecipeComparison,
+} from "../src/identity/compare.ts";
+import {
 	familyKey,
 	type RecipeContent,
 	recipeContent,
@@ -10,6 +14,7 @@ import {
 import {
 	choiceKey,
 	choiceMemberRef,
+	FLUID_DISPLAY_REGISTRIES,
 	itemKey,
 	stackKey,
 	subjectRef,
@@ -187,6 +192,76 @@ describe("NEI category keys", () => {
 			"nei:x.MachineHandler/machine/macerator",
 			"nei:x.MachineHandler/machine/pulverizer",
 			"nei:x.NoOverlay",
+		]);
+	});
+});
+
+describe("comparison keys (gate G5)", () => {
+	const recipe: RecipeComparison = {
+		map: "gt.recipe.assembler",
+		ins: [
+			{
+				refs: ["item:IC2:itemPlates@4", "item:gregtech:gt.metaitem.01@17032"],
+				amount: 4,
+			},
+			{ refs: ["fluid:molten.steel"], amount: 144 },
+		],
+		outs: [{ refs: ["item:gregtech:gt.metaitem.01@32500"], amount: 1 }],
+		eut: 30,
+		ticks: 200,
+	};
+
+	it("hashes the map, both sides as sorted [refs, amount] entries, EU/t and ticks", () => {
+		// printf '%s' '["cmp","gt.recipe.assembler",[[["fluid:molten.steel"],144],[["item:IC2:itemPlates@4","item:gregtech:gt.metaitem.01@17032"],4]],[[["item:gregtech:gt.metaitem.01@32500"],1]],30,200]' | sha256sum
+		expect(comparisonKey(recipe)).toBe("8a15137bde5961bb");
+	});
+
+	it("ignores slot and member order, and repeated members", () => {
+		expect(
+			comparisonKey({
+				...recipe,
+				ins: [
+					{ refs: ["fluid:molten.steel"], amount: 144 },
+					{
+						refs: [
+							"item:gregtech:gt.metaitem.01@17032",
+							"item:IC2:itemPlates@4",
+							"item:IC2:itemPlates@4",
+						],
+						amount: 4,
+					},
+				],
+			}),
+		).toBe("8a15137bde5961bb");
+	});
+
+	it("compares a set of one as its member", () => {
+		const single = (refs: string[]) =>
+			comparisonKey({ ...recipe, ins: [{ refs, amount: 1 }] });
+		expect(single(["item:minecraft:iron_ingot@0"])).toBe(
+			single(["item:minecraft:iron_ingot@0", "item:minecraft:iron_ingot@0"]),
+		);
+	});
+
+	it("changes with the map, amounts, EU/t and ticks", () => {
+		const key = comparisonKey(recipe);
+		expect(comparisonKey({ ...recipe, map: "gt.recipe.mixer" })).not.toBe(key);
+		expect(comparisonKey({ ...recipe, eut: 31 })).not.toBe(key);
+		expect(comparisonKey({ ...recipe, ticks: null })).not.toBe(key);
+		expect(
+			comparisonKey({
+				...recipe,
+				outs: [{ refs: ["item:gregtech:gt.metaitem.01@32500"], amount: 2 }],
+			}),
+		).not.toBe(key);
+	});
+});
+
+describe("fluid display registries", () => {
+	it("list NEI's and GT's fluid display items", () => {
+		expect([...FLUID_DISPLAY_REGISTRIES].sort()).toEqual([
+			"NotEnoughItems:neiFluidDisplay",
+			"gregtech:gt.GregTech_FluidDisplay",
 		]);
 	});
 });

@@ -1,0 +1,9 @@
+{"item":{"r":"minecraft:iron_ingot","m":0,"n":1},"png":"de11064a1fe6798bb786999d9c0ed73dc92aa15971772899eaebf7df62bb1fe0"}
+{"item":{"r":"gregtech:gt.metaitem.01","m":17032,"n":1},"png":"de11064a1fe6798bb786999d9c0ed73dc92aa15971772899eaebf7df62bb1fe0"}
+{"item":{"r":"minecraft:planks","m":0,"n":1},"gap":"error"}
+{"item":{"r":"minecraft:planks","m":0,"n":1},"png":"282e766c9a621f9445b85b03db85d41974359e8eb8b2b140479bd4e0d00bffbf"}
+{"item":{"r":"IC2:itemBatRE","m":26,"n":1,"nbt":{"charge":{"d":"40c3880000000000"}}},"png":"2c9f71d34445d366bd8d0e765797c688594513fe16f24198085e1d7cd6ec4f86"}
+{"item":{"r":"IC2:itemBatRE","m":26,"n":1},"gap":"blank"}
+{"item":{"r":"minecraft:stick","m":0,"n":1},"gap":"magenta"}
+{"item":{"r":"minecraft:stick","m":0,"n":1},"gap":"blank"}
+{"item":{"r":"NotEnoughItems:neiFluidDisplay","m":137,"n":1},"png":"282e766c9a621f9445b85b03db85d41974359e8eb8b2b140479bd4e0d00bffbf"}

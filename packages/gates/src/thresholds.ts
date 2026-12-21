@@ -6,7 +6,10 @@ const ratio = z.number().min(0).max(1);
 /** `packages/gates/thresholds.json`: the numbers and lists the gates judge by (DESIGN §14). */
 export const Thresholds = z.strictObject({
 	G1: z.strictObject({
-		/** The sides whose collectors are judged; a side not listed is ignored. */
+		/**
+		 * The sides that must have run. Every side that left a run.json is judged as well, so a server-only
+		 * export passes until the client is listed here, and a client run that does happen is judged.
+		 */
 		sides: z.array(z.enum(["server", "client", "static"])).min(1),
 		/**
 		 * Collector → the mod it reads. Such a collector may be `absent` when its mod is not loaded on its side.
@@ -20,14 +23,18 @@ export const Thresholds = z.strictObject({
 	G2: z.strictObject({
 		/** The largest share of a `nei-*` collector's rows that may fail their schema; other collectors allow none. */
 		neiInvalidRatio: ratio,
-		/** Item registries that stand for a fluid by its runtime id; no slot may reference them. */
-		fluidDisplayRegistries: z.array(z.string().min(1)),
 	}),
 	G3: z.strictObject({
 		/** Per category of S: the smallest share of S's recipes the candidate keeps. */
 		categoryRecipes: ratio,
 		/** The smallest share of S's items the candidate keeps. */
 		items: ratio,
+		/** How far English name coverage (items with an en_US name ÷ items) may fall below S's, as a fraction. */
+		nameCoverageDrop: ratio,
+		/** How far icon coverage (items, stacks and fluids with an icon ÷ all of them) may fall below S's. */
+		iconCoverageDrop: ratio,
+		/** How far tooltip coverage (items with a tooltip ÷ items) may fall below S's. */
+		tooltipCoverageDrop: ratio,
 	}),
 	G4: z.strictObject({
 		/** The largest relative change of the total recipe count against P. */

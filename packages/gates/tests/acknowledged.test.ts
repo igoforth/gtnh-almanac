@@ -175,18 +175,18 @@ describe("acknowledgementsFor", () => {
 		expect(acks.map((a) => `${a.gate} ${a.subject}`)).toEqual([
 			"G3 gt:gt.recipe.centrifuge",
 			"G3 items",
-			"G4 items",
 			"G7 gt:gt.recipe.centrifuge",
 		]);
 		const after = runGates({ ...input, acknowledged: acks });
 		expect(passed(after)).toBe(true);
-		expect(after.map((r) => r.status)).toEqual([
-			"pass",
-			"pass",
-			"acknowledged",
-			"acknowledged",
-			"acknowledged",
-			"pass",
+		expect(after.map((r) => `${r.gate} ${r.status}`)).toEqual([
+			"G1 pass",
+			"G2 pass",
+			"G3 acknowledged",
+			"G4 pass",
+			"G5 pass",
+			"G7 acknowledged",
+			"G8 pass",
 		]);
 		expect(after.map((r) => r.failures)).toEqual(before.map((r) => r.failures));
 	});

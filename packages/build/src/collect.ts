@@ -1,5 +1,7 @@
 import {
 	compareVersions,
+	comparisonKey,
+	FLUID_DISPLAY_REGISTRIES,
 	gtCategoryKey,
 	neiCategoryKeys,
 	parseVersion,
@@ -13,8 +15,23 @@ import aliasData from "../data/category-aliases.json" with { type: "json" };
 import unorderedData from "../data/unordered-outputs.json" with {
 	type: "json",
 };
+import { type CrossCheck, CrossCheckCollector } from "./crosscheck.ts";
+import {
+	addBlocks,
+	addCarving,
+	addStructures,
+	addTooltips,
+} from "./descriptive.ts";
+import type { Findings } from "./findings.ts";
+import { collectImages, type ImageSet } from "./images.ts";
 import { Model, nbtOf } from "./model.ts";
-import { type RawSideInput, readCollector, readSide } from "./raw.ts";
+import {
+	MAX_ERRORS,
+	type RawSideInput,
+	readCollector,
+	readSide,
+	type SideMissing,
+} from "./raw.ts";
 import { expectedCollectors, REGISTRY_NEI_HANDLERS } from "./sources.ts";
 
 const Aliases = z.strictObject({
@@ -64,32 +81,34 @@ export function canonicalMapId(native: string, release: string): string {
 	return native;
 }
 
-/** How each side's run ended: `ok` or `failed` from its run.json, or why it does not count. */
-export type SideState =
-	| { status: "ok" }
-	| { status: "failed" }
-	| { status: "missing"; reason: string };
+/**
+ * How each side's run ended: `ok` or `failed` from its run.json; `unfinished` when it has a run.json but no
+ * `done` marker; `absent` when it has no run.json, so it did not run.
+ */
+export type SideState = { status: "ok" | "failed" | "unfinished" | "absent" };
 
 export interface Collected {
 	model: Model;
 	sides: Record<"server" | "client", SideState>;
+	images: ImageSet;
+	/** Gate G5's comparison; `null` when the client side does not count, so NEI drew nothing. */
+	crossCheck: CrossCheck | null;
 	release: string;
 	languages: string[];
 	/** `<side>/<collector>` → rows that failed their schema. */
 	invalid: Record<string, number>;
 	errors: string[];
 	notes: string[];
-	/** NEI pages that draw a registry family: category → recipes seen there, for gate G5. */
-	crossCheck: Record<string, number>;
 }
+
+const isInput = (input: RawSideInput | SideMissing): input is RawSideInput =>
+	"run" in input;
 
 /** Reads a raw export and fills the model, taking each domain from its source (DESIGN §4). */
 export async function collect(rawDir: string): Promise<Collected> {
 	const server = await readSide(rawDir, "server");
 	const client = await readSide(rawDir, "client");
-	const sides = [server, client].filter(
-		(s): s is RawSideInput => typeof s !== "string",
-	);
+	const sides = [server, client].filter(isInput);
 	const releases = [...new Set(sides.map((s) => s.run.release))];
 	if (releases.length === 0) throw new Error(`${rawDir}: neither side ran`);
 	if (releases.length > 1)
@@ -99,21 +118,31 @@ export async function collect(rawDir: string): Promise<Collected> {
 	const release = releases[0] as string;
 
 	const model = new Model();
-	const state = (input: RawSideInput | string): SideState =>
-		typeof input === "string"
-			? { status: "missing", reason: input }
-			: input.run.status === "ok"
-				? { status: "ok" }
-				: { status: "failed" };
+	const state = (input: RawSideInput | SideMissing): SideState => ({
+		status: isInput(input) ? input.run.status : input.status,
+	});
 	const out: Collected = {
 		model,
 		sides: { server: state(server), client: state(client) },
+		images: { images: new Map(), icons: new Map(), gaps: new Map() },
+		crossCheck: null,
 		release,
 		languages: [],
 		invalid: {},
 		errors: [],
 		notes: [],
-		crossCheck: {},
+	};
+	const errorsBySource = new Map<string, number>();
+	const findings: Findings = {
+		reject(source, message) {
+			out.invalid[source] = (out.invalid[source] ?? 0) + 1;
+			const shown = errorsBySource.get(source) ?? 0;
+			if (shown < MAX_ERRORS) out.errors.push(message);
+			errorsBySource.set(source, shown + 1);
+		},
+		note(line) {
+			out.notes.push(line);
+		},
 	};
 
 	for (const [side, input] of [
@@ -121,7 +150,7 @@ export async function collect(rawDir: string): Promise<Collected> {
 		["client", client],
 	] as const) {
 		const expected = expectedCollectors(side);
-		if (typeof input === "string") {
+		if (!isInput(input)) {
 			for (const id of expected)
 				model.collectors.push({
 					side,
@@ -129,7 +158,7 @@ export async function collect(rawDir: string): Promise<Collected> {
 					status: "absent",
 					rows: 0,
 					ms: 0,
-					notes: [input],
+					notes: [input.reason],
 				});
 			continue;
 		}
@@ -157,10 +186,10 @@ export async function collect(rawDir: string): Promise<Collected> {
 	}
 
 	const read = async <Id extends raw.RawCollectorId>(
-		input: RawSideInput | string,
+		input: RawSideInput | SideMissing,
 		id: Id,
 	) => {
-		if (typeof input === "string") return [];
+		if (!isInput(input)) return [];
 		const result = await readCollector(input, id);
 		if (result.invalid > 0) out.invalid[`${input.side}/${id}`] = result.invalid;
 		out.errors.push(...result.errors);
@@ -216,10 +245,16 @@ export async function collect(rawDir: string): Promise<Collected> {
 		(a, b) => a.index - b.index,
 	);
 	let wildcardItems = 0;
+	let displayItems = 0;
 	for (const entry of neiItems) {
 		const s = entry.stack;
 		if (s.m === WILDCARD_META) {
 			wildcardItems++;
+			continue;
+		}
+		// NEI's picture of a fluid, keyed by a runtime fluid id: the fluid itself is the subject (DESIGN §6.2).
+		if (FLUID_DISPLAY_REGISTRIES.has(s.r)) {
+			displayItems++;
 			continue;
 		}
 		const key = model.item(s.r, s.m);
@@ -242,17 +277,24 @@ export async function collect(rawDir: string): Promise<Collected> {
 		out.notes.push(
 			`nei-items: ${wildcardItems} entries with the wildcard meta left out`,
 		);
+	if (displayItems > 0)
+		out.notes.push(`nei-items: ${displayItems} fluid display entries left out`);
 
-	if (typeof client !== "string") {
+	if (isInput(client)) {
 		const lang = client.run.lang;
 		out.languages.push(lang);
 		let dataNbtNames = 0;
+		let displayNames = 0;
 		for (const n of await read(client, "names")) {
 			if ("fluid" in n) {
 				model.addName(model.subject("fluid", n.fluid), lang, n.name);
 				continue;
 			}
 			if (n.item.m === WILDCARD_META) continue;
+			if (FLUID_DISPLAY_REGISTRIES.has(n.item.r)) {
+				displayNames++;
+				continue;
+			}
 			const r = model.resolveStack({ ...n.item, n: 1 });
 			if (r.nbt !== null) {
 				dataNbtNames++;
@@ -271,7 +313,34 @@ export async function collect(rawDir: string): Promise<Collected> {
 			out.notes.push(
 				`names: ${dataNbtNames} names of stacks whose NBT is not identity left out`,
 			);
+		if (displayNames > 0)
+			out.notes.push(`names: ${displayNames} fluid display entries left out`);
+		addTooltips(model, lang, await read(client, "tooltips"), findings);
+		addStructures(model, await read(client, "structures"), findings);
+		addBlocks(model, await read(client, "blocks"));
 	}
+	addCarving(model, await read(server, "chisel"));
+
+	// Gate G5 compares the server's registry recipes with what NEI draws, when the client side counts.
+	const cross = isInput(client) ? new CrossCheckCollector() : null;
+	const present = <T>(slots: readonly (T | null)[]) =>
+		slots.filter((s): s is T => s !== null);
+	const compared = (
+		map: string,
+		r: {
+			in: readonly (raw.Slot | null)[];
+			out: readonly (raw.Slot | null)[];
+			eut?: number | undefined;
+			ticks?: number | undefined;
+		},
+	) =>
+		comparisonKey({
+			map,
+			ins: present(r.in).map((s) => model.comparisonSlot(s)),
+			outs: present(r.out).map((s) => model.comparisonSlot(s)),
+			eut: r.eut ?? null,
+			ticks: r.ticks ?? null,
+		});
 
 	// GT recipe maps: map records first, wherever they sit in the file.
 	const gt = await read(server, "gregtech-maps");
@@ -304,6 +373,11 @@ export async function collect(rawDir: string): Promise<Collected> {
 	for (const r of gt) {
 		if (r.type !== "recipe") continue;
 		const key = mapKey(r.map);
+		cross?.serverRecipe(
+			key,
+			compared(canonicalMapId(r.map, release), r),
+			r.hidden,
+		);
 		if (!model.categories.has(key)) {
 			model.category(key, registryCategory(r.map, "gregtech", "gregtech"));
 			out.notes.push(
@@ -330,6 +404,7 @@ export async function collect(rawDir: string): Promise<Collected> {
 	}
 
 	const crafting = await read(server, "crafting");
+	cross?.family("minecraft:crafting", "server", crafting.length);
 	if (crafting.length > 0)
 		model.category(
 			"minecraft:crafting",
@@ -346,6 +421,7 @@ export async function collect(rawDir: string): Promise<Collected> {
 	}
 
 	const smelting = await read(server, "smelting");
+	cross?.family("minecraft:smelting", "server", smelting.length);
 	if (smelting.length > 0)
 		model.category(
 			"minecraft:smelting",
@@ -367,13 +443,20 @@ export async function collect(rawDir: string): Promise<Collected> {
 	);
 	const keys = neiCategoryKeys(own);
 	const pageCategory = new Map<number, string>();
-	const crossCheckPage = new Map<number, string>();
+	/** Pages that draw a registry family: the family's category, and for a GT page its canonical map id. */
+	const crossCheckPage = new Map<number, { category: string; map?: string }>();
 	for (const p of pages) {
-		const family =
-			p.gtMap === undefined
-				? REGISTRY_NEI_HANDLERS[p.handlerClass]
-				: mapKey(p.gtMap);
-		if (family !== undefined) crossCheckPage.set(p.index, family);
+		if (p.gtMap !== undefined) {
+			const category = mapKey(p.gtMap);
+			crossCheckPage.set(p.index, {
+				category,
+				map: canonicalMapId(p.gtMap, release),
+			});
+			cross?.neiPage(category);
+			continue;
+		}
+		const family = REGISTRY_NEI_HANDLERS[p.handlerClass];
+		if (family !== undefined) crossCheckPage.set(p.index, { category: family });
 	}
 	own.forEach((p, i) => {
 		const key = keys[i] as string;
@@ -406,7 +489,8 @@ export async function collect(rawDir: string): Promise<Collected> {
 		if (category === undefined) {
 			const family = crossCheckPage.get(r.page);
 			if (family === undefined) orphanRecipes++;
-			else out.crossCheck[family] = (out.crossCheck[family] ?? 0) + 1;
+			else if (family.map === undefined) cross?.family(family.category, "nei");
+			else cross?.neiRecipe(family.category, compared(family.map, r));
 			continue;
 		}
 		const inputs = gridPages.has(r.page)
@@ -446,5 +530,13 @@ export async function collect(rawDir: string): Promise<Collected> {
 		out.notes.push(
 			`${model.clampedEut} recipes with negative EU/t clamped to 0`,
 		);
+	out.crossCheck = cross?.result() ?? null;
+	out.images = await collectImages(
+		model,
+		isInput(client) ? client.dir : null,
+		await read(client, "icons"),
+		await read(client, "fluid-icons"),
+		findings,
+	);
 	return out;
 }
