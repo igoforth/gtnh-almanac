@@ -258,7 +258,9 @@ describe("the fixture build", () => {
 	});
 
 	it("keeps NEI grid positions and numbers the rest from 9", () => {
-		const [station] = recipesIn("nei:craftingstation");
+		const [station] = recipesIn(
+			"nei:craftingstation/tconstruct.plugins.nei.CraftingStationHandler",
+		);
 		expect(
 			slotsOf(station?.key as string)
 				.filter((s) => s.side === "in")
@@ -270,7 +272,7 @@ describe("the fixture build", () => {
 		]);
 		expect(
 			one(
-				"SELECT read_mode, truncated, grid FROM categories c JOIN subjects s ON s.id = c.subject WHERE s.key = 'nei:craftingstation'",
+				"SELECT read_mode, truncated, grid FROM categories c JOIN subjects s ON s.id = c.subject WHERE s.key = 'nei:craftingstation/tconstruct.plugins.nei.CraftingStationHandler'",
 			),
 		).toEqual({ read_mode: "per-item", truncated: 1, grid: 1 });
 	});
@@ -290,7 +292,7 @@ describe("the fixture build", () => {
 			"nei:codechicken.nei.recipe.FuelRecipeHandler/fuel",
 			"nei:com.example.nei.MachineHandler/machine/macerator",
 			"nei:com.example.nei.MachineHandler/machine/pulverizer",
-			"nei:craftingstation",
+			"nei:craftingstation/tconstruct.plugins.nei.CraftingStationHandler",
 		]);
 		expect(report.crossCheck?.families).toEqual({
 			"minecraft:crafting": { server: 3, nei: 1 },
