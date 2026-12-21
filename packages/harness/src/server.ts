@@ -12,6 +12,7 @@ import { basename, dirname, join } from "node:path";
 import type { DisabledMod, Jdk } from "@gtnh-almanac/catalog";
 import type { Log } from "./fetch.ts";
 import { LIMITS } from "./limits.ts";
+import { ACCOUNT_NAME, offlineUuid } from "./shape/client.ts";
 import { disableMods } from "./shape/mods.ts";
 import { EULA, serverJvmFlags, serverProperties } from "./shape/server.ts";
 import {
@@ -62,6 +63,20 @@ export const freePort = () =>
 			);
 		});
 	});
+
+/**
+ * Forge's `usernamecache.json` with the client's account in it, as a server that account has joined before keeps
+ * it. Hodgepodge before 2.7.0 refuses an offline login by any name the cache lacks, and a fresh server's is empty.
+ * It decides only whether the login succeeds: the UUID is the one an offline server gives the account anyway, so
+ * it stays out of `shape/` and of the game key.
+ */
+export function usernameCache(): string {
+	const uuid = offlineUuid(ACCOUNT_NAME).replace(
+		/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,
+		"$1-$2-$3-$4-$5",
+	);
+	return `${JSON.stringify({ [uuid]: ACCOUNT_NAME }, null, 2)}\n`;
+}
 
 export interface ServerOptions {
 	root: string;
@@ -122,6 +137,7 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
 	const port = await freePort();
 	await writeFile(join(o.root, "eula.txt"), EULA);
 	await writeFile(join(o.root, "server.properties"), serverProperties(port));
+	await writeFile(join(o.root, "usernamecache.json"), usernameCache());
 	await rm(join(o.root, "world"), { recursive: true, force: true });
 	const disabledJars = await disableMods(join(o.root, "mods"), o.disabled);
 	await installExporter(join(o.root, "mods"), o.exporterJar);

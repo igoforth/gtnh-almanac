@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fetchPack, PackChangedError } from "../src/fetch.ts";
-import { parseStartScript } from "../src/server.ts";
+import { parseStartScript, usernameCache } from "../src/server.ts";
 import { DISABLED_DIR, disableMods } from "../src/shape/mods.ts";
 import { serverJvmFlags, serverProperties } from "../src/shape/server.ts";
 
@@ -36,6 +36,12 @@ done
 });
 
 describe("shape", () => {
+	it("knows the client's account under its offline UUID, as Forge spells it", () => {
+		expect(JSON.parse(usernameCache())).toEqual({
+			"97cd71da-abc3-31ae-a8d2-0690af8ce541": "almanac",
+		});
+	});
+
 	it("writes a headless server.properties on the chosen port", () => {
 		const props = serverProperties(25599);
 		expect(props).toContain("server-port=25599\n");
