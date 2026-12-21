@@ -7,8 +7,8 @@
     "date": "2023-09-03",
     "maxJava": 20,
     "jdk": 17,
-    "status": "pending",
-    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
+    "status": "active",
+    "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.4.0_Server_Java_17-20.zip",
       "size": 372548743,
@@ -31,17 +31,17 @@
     "date": "2023-09-25",
     "maxJava": 20,
     "jdk": 17,
-    "status": "pending",
-    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
+    "status": "active",
+    "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/betas/GT_New_Horizons_2.4.1_Server_Java_17-20.zip",
-      "size": null,
-      "sha256": null
+      "size": 373016044,
+      "sha256": "238ad35a3c584aee33d9df533d0bccecc5326969dad14bfb2a9c2917a54ebba4"
     },
     "client": {
       "url": "https://downloads.gtnewhorizons.com/Multi_mc_downloads/betas/GT_New_Horizons_2.4.1_Java_17-20.zip",
-      "size": null,
-      "sha256": null
+      "size": 403083414,
+      "sha256": "8e9fdb7eb153dfa422b2a190b9badb2e96e02ec8361f1e06739b4fbaa70768ab"
     },
     "manifest": null,
     "translations": null,
@@ -103,17 +103,17 @@
     "date": "2023-12-17",
     "maxJava": 21,
     "jdk": 21,
-    "status": "pending",
-    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
+    "status": "active",
+    "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.5.0_Server_Java_17-21.zip",
-      "size": null,
-      "sha256": null
+      "size": 373565748,
+      "sha256": "16c2f5814f11f16db43b9148fca7a4ad154dcb9f0984e551cd98dcdef60e9a6b"
     },
     "client": {
       "url": "https://downloads.gtnewhorizons.com/Multi_mc_downloads/GT_New_Horizons_2.5.0_Java_17-21.zip",
-      "size": null,
-      "sha256": null
+      "size": 405050783,
+      "sha256": "1da5c20705cd6fb2c969b71ab3d3c92a3a7868ee5fd3fc1e96b790621f68f1eb"
     },
     "manifest": null,
     "translations": null,
@@ -127,17 +127,17 @@
     "date": "2023-12-20",
     "maxJava": 21,
     "jdk": 21,
-    "status": "pending",
-    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
+    "status": "active",
+    "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.5.1_Server_Java_17-21.zip",
-      "size": null,
-      "sha256": null
+      "size": 375061011,
+      "sha256": "aaddbb48ef52f62129d1a9f1d09f54e3f800111b693e5e09f93f2b7c636321a3"
     },
     "client": {
       "url": "https://downloads.gtnewhorizons.com/Multi_mc_downloads/GT_New_Horizons_2.5.1_Java_17-21.zip",
-      "size": null,
-      "sha256": null
+      "size": 406572579,
+      "sha256": "ae8dd66fb330819b14b459e7440bfab8177e01d07a96c47a00a4ffd9ac070e58"
     },
     "manifest": null,
     "translations": null,
@@ -223,17 +223,17 @@
     "date": "2024-04-28",
     "maxJava": 21,
     "jdk": 21,
-    "status": "pending",
-    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
+    "status": "active",
+    "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.6.0_Server_Java_17-21.zip",
-      "size": null,
-      "sha256": null
+      "size": 411587393,
+      "sha256": "2f1646bd463ee03bb8e7cfea1d282fb11fb42c394998094dd7fe271b17f865e6"
     },
     "client": {
       "url": "https://downloads.gtnewhorizons.com/Multi_mc_downloads/GT_New_Horizons_2.6.0_Java_17-21.zip",
-      "size": null,
-      "sha256": null
+      "size": 467481777,
+      "sha256": "f93916af1d95a7f65329784c30a924914d3631d870b2c2ee7686d063b393e7e5"
     },
     "manifest": null,
     "translations": null,
@@ -247,8 +247,8 @@
     "date": "2024-05-21",
     "maxJava": 21,
     "jdk": 21,
-    "status": "pending",
-    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
+    "status": "active",
+    "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.6.1_Server_Java_17-21.zip",
       "size": 413202297,
@@ -439,17 +439,17 @@
     "date": "2024-12-08",
     "maxJava": 21,
     "jdk": 21,
-    "status": "pending",
-    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
+    "status": "active",
+    "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.7.0_Server_Java_17-21.zip",
-      "size": null,
-      "sha256": null
+      "size": 442559416,
+      "sha256": "7cfa6208b34bdd22ed52c66c57769c84412bf8bab3b3e9494839ce60c38bd777"
     },
     "client": {
       "url": "https://downloads.gtnewhorizons.com/Multi_mc_downloads/GT_New_Horizons_2.7.0_Java_17-21.zip",
-      "size": null,
-      "sha256": null
+      "size": 523921101,
+      "sha256": "ed45cc7db060ae3234428212fd973356956c9aa3bd6c3e8d768d1ae1f6ed4181"
     },
     "manifest": null,
     "translations": null,
@@ -463,17 +463,17 @@
     "date": "2024-12-20",
     "maxJava": 21,
     "jdk": 21,
-    "status": "pending",
-    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
+    "status": "active",
+    "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.7.1_Server_Java_17-21.zip",
-      "size": null,
-      "sha256": null
+      "size": 442534766,
+      "sha256": "03b8a7a65b03a94febd15ede8c4a7f7451081491f7b8c34bbf17517d0ab7eae7"
     },
     "client": {
       "url": "https://downloads.gtnewhorizons.com/Multi_mc_downloads/GT_New_Horizons_2.7.1_Java_17-21.zip",
-      "size": null,
-      "sha256": null
+      "size": 525998920,
+      "sha256": "08c1ee417d31a782d37125d11049c47bc50ce98cd90a4c857c804f25260e6b11"
     },
     "manifest": null,
     "translations": null,
@@ -487,17 +487,17 @@
     "date": "2024-12-31",
     "maxJava": 21,
     "jdk": 21,
-    "status": "pending",
-    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
+    "status": "active",
+    "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.7.2_Server_Java_17-21.zip",
-      "size": null,
-      "sha256": null
+      "size": 442636024,
+      "sha256": "2037f9dd270dbabadec1405b030e4c726cd75ee0b245b2ecf85d0e6d8df05258"
     },
     "client": {
       "url": "https://downloads.gtnewhorizons.com/Multi_mc_downloads/GT_New_Horizons_2.7.2_Java_17-21.zip",
-      "size": null,
-      "sha256": null
+      "size": 526433438,
+      "sha256": "faa20e1642417c654ce0a266229e09b124235ae10475d767df0f8fdffe6542db"
     },
     "manifest": null,
     "translations": null,
@@ -511,17 +511,17 @@
     "date": "2025-03-02",
     "maxJava": 21,
     "jdk": 21,
-    "status": "pending",
-    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
+    "status": "active",
+    "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.7.3_Server_Java_17-21.zip",
-      "size": null,
-      "sha256": null
+      "size": 442600018,
+      "sha256": "f2f43e9f646a3376c14e555fa68ff5afb6835719cf90d6826f05723d5fbf46c1"
     },
     "client": {
       "url": "https://downloads.gtnewhorizons.com/Multi_mc_downloads/GT_New_Horizons_2.7.3_Java_17-21.zip",
-      "size": null,
-      "sha256": null
+      "size": 526348616,
+      "sha256": "f621cdd50075332531b2e999d26e2e6e4e49647a5b8419c688065d04a4a22da4"
     },
     "manifest": null,
     "translations": null,
@@ -535,8 +535,8 @@
     "date": "2025-04-13",
     "maxJava": 21,
     "jdk": 21,
-    "status": "pending",
-    "reason": "older than enabledFrom 2.8.0; waits for its GT API era adapter",
+    "status": "active",
+    "reason": null,
     "server": {
       "url": "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_2.7.4_Server_Java_17-21.zip",
       "size": 442694842,
