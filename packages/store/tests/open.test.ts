@@ -106,14 +106,16 @@ describe("openStore", () => {
 			async (scheme) => {
 				const store = openStore(`${scheme}://${BUCKET}`, fakeEnv(s3)[scheme]);
 				expect(store.url).toBe(`${scheme}://${BUCKET}`);
+				await store.verify();
 				await store.put("pointers/2.9.3.json", "{}\n");
 				expect(s3.objects.get("pointers/2.9.3.json")?.toString()).toBe("{}\n");
 				expect(await store.list("pointers/")).toEqual([
 					{ key: "pointers/2.9.3.json", size: 3 },
 				]);
-				expect(s3.requests.map((r) => [r.method, r.key, r.status])).toEqual([
-					["PUT", "pointers/2.9.3.json", 200],
-					["GET", null, 200],
+				expect(s3.requests.map((r) => [r.op, r.key, r.status])).toEqual([
+					["HeadBucket", null, 200],
+					["PutObject", "pointers/2.9.3.json", 200],
+					["ListObjectsV2", null, 200],
 				]);
 			},
 		);

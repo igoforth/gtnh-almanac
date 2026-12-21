@@ -131,6 +131,10 @@ export class FileStore implements Store {
 			.sort((a, b) => compareKeys(a.key, b.key));
 	}
 
+	async verify(): Promise<void> {
+		await mkdir(this.root, { recursive: true });
+	}
+
 	async delete(key: string): Promise<void> {
 		const path = this.path(key);
 		if ((await fileSize(path)) === null) return;

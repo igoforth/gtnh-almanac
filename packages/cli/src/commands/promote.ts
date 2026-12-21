@@ -31,6 +31,7 @@ export async function runPromote(
 ): Promise<void> {
 	const release = findRelease(await readCatalog(o.catalogDir), id);
 	const store = openStore();
+	await store.verify();
 	const pointer = await readPointer(store, release.id);
 	if (pointer?.buildKey === buildKey) {
 		console.log(`${release.id} already points at ${buildKey}`);

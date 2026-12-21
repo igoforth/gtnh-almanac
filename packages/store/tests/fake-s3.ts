@@ -14,24 +14,34 @@ export const BUCKET = "gtnh-almanac";
 export const PAGE_SIZE = 2;
 
 export interface SeenRequest {
+	/** The S3 operation, e.g. `PutObject`, `UploadPart`, `ListObjectsV2`. */
+	op: string;
 	method: string;
-	/** The decoded object key; `null` for bucket-level requests (ListObjectsV2). */
+	/** The decoded object key; `null` for bucket-level requests (ListObjectsV2, HeadBucket). */
 	key: string | null;
 	query: Record<string, string>;
 	headers: IncomingHttpHeaders;
 	status: number;
 }
 
-type Fault = "503" | "reset";
+/** A 503, a dropped connection, or S3's "200 with an error body" (CompleteMultipartUpload can do that). */
+type Fault = "503" | "reset" | "200-error";
+
+export interface Upload {
+	key: string;
+	parts: Map<number, Buffer>;
+}
 
 export interface FakeS3 {
 	endpoint: string;
 	objects: Map<string, Buffer>;
 	requests: SeenRequest[];
+	/** Multipart uploads begun and neither completed nor aborted, by upload id. */
+	uploads: Map<string, Upload>;
 	/** `false` answers a truncated listing without `NextContinuationToken`, as cloudflare-fs does past its cap. */
 	continuationTokens: boolean;
-	/** The next `times` requests for `<METHOD> <key>` (key `""` for a listing) fail with `fault`. */
-	fail(method: string, key: string, times: number, fault?: Fault): void;
+	/** The next `times` requests for operation `op` on `key` (`""` for bucket-level ones) fail with `fault`. */
+	fail(op: string, key: string, times: number, fault?: Fault): void;
 	close(): Promise<void>;
 }
 
@@ -138,6 +148,41 @@ function verify(
 	return expected === signature ? null : "SignatureDoesNotMatch";
 }
 
+const unescapeXml = (s: string) =>
+	s.replace(
+		/&(amp|lt|gt|quot|apos);/g,
+		(_, name: string) =>
+			({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[name] ?? "",
+	);
+const etagOf = (body: Buffer) =>
+	`"${createHash("md5").update(body).digest("hex")}"`;
+const MIN_PART = 5 * 2 ** 20;
+
+function operation(
+	method: string,
+	key: string | null,
+	query: Record<string, string>,
+): string {
+	if (key === null) return method === "HEAD" ? "HeadBucket" : "ListObjectsV2";
+	if (method === "POST" && "uploads" in query) return "CreateMultipartUpload";
+	if ("uploadId" in query)
+		return (
+			{
+				PUT: "UploadPart",
+				POST: "CompleteMultipartUpload",
+				DELETE: "AbortMultipartUpload",
+			}[method] ?? "ListParts"
+		);
+	return (
+		{
+			GET: "GetObject",
+			HEAD: "HeadObject",
+			PUT: "PutObject",
+			DELETE: "DeleteObject",
+		}[method] ?? method
+	);
+}
+
 const errorXml = (code: string) =>
 	`<?xml version="1.0" encoding="UTF-8"?><Error><Code>${code}</Code><Message>${code} (fake)</Message></Error>`;
 
@@ -147,15 +192,18 @@ export async function startFakeS3(): Promise<FakeS3> {
 	const requests: SeenRequest[] = [];
 	const faults = new Map<string, Fault[]>();
 	const tokens = new Map<string, number>();
+	const uploads = new Map<string, Upload>();
+	let uploadCount = 0;
 	const fake: FakeS3 = {
 		endpoint: "",
 		objects,
 		requests,
+		uploads,
 		continuationTokens: true,
-		fail(method, key, times, fault = "503") {
-			const list = faults.get(`${method} ${key}`) ?? [];
+		fail(op, key, times, fault = "503") {
+			const list = faults.get(`${op} ${key}`) ?? [];
 			list.push(...Array<Fault>(times).fill(fault));
-			faults.set(`${method} ${key}`, list);
+			faults.set(`${op} ${key}`, list);
 		},
 		close: async () => {},
 	};
@@ -182,7 +230,9 @@ export async function startFakeS3(): Promise<FakeS3> {
 						return [decodeURIComponent(k), decodeURIComponent(v)];
 					}),
 		);
+		const op = operation(req.method ?? "", key, query);
 		const seen: SeenRequest = {
+			op,
 			method: req.method ?? "",
 			key,
 			query,
@@ -203,18 +253,20 @@ export async function startFakeS3(): Promise<FakeS3> {
 			res.end(req.method === "HEAD" ? undefined : text);
 		};
 
-		const fault = faults.get(`${req.method} ${key ?? ""}`)?.shift();
+		const fault = faults.get(`${op} ${key ?? ""}`)?.shift();
 		if (fault === "reset") {
 			seen.status = -1;
 			req.socket.destroy();
 			return;
 		}
 		if (fault === "503") return reply(503, errorXml("ServiceUnavailable"));
+		if (fault === "200-error") return reply(200, errorXml("InternalError"));
 
 		const denied = verify(req, rawPath, rawQuery, body);
 		if (denied !== null) return reply(403, errorXml(denied));
 		if (bucket !== BUCKET) return reply(404, errorXml("NoSuchBucket"));
 
+		if (op === "HeadBucket") return reply(200);
 		if (key === null) {
 			if (req.method !== "GET" || query["list-type"] !== "2")
 				return reply(400, errorXml("InvalidRequest"));
@@ -241,6 +293,62 @@ export async function startFakeS3(): Promise<FakeS3> {
 				`<?xml version="1.0" encoding="UTF-8"?><ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>${BUCKET}</Name><Prefix>${escapeXml(prefix)}</Prefix><KeyCount>${page.length}</KeyCount><MaxKeys>${PAGE_SIZE}</MaxKeys><IsTruncated>${truncated}</IsTruncated>${token === undefined ? "" : `<ContinuationToken>${escapeXml(token)}</ContinuationToken>`}${contents}${truncated && fake.continuationTokens ? `<NextContinuationToken>${escapeXml(next)}</NextContinuationToken>` : ""}</ListBucketResult>`,
 				{ "content-type": "application/xml" },
 			);
+		}
+
+		const upload = uploads.get(query.uploadId ?? "");
+		switch (op) {
+			case "CreateMultipartUpload": {
+				const id = `u+/=&${++uploadCount}`;
+				uploads.set(id, { key, parts: new Map() });
+				return reply(
+					200,
+					`<?xml version="1.0" encoding="UTF-8"?><InitiateMultipartUploadResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Bucket>${BUCKET}</Bucket><Key>${escapeXml(key)}</Key><UploadId>${escapeXml(id)}</UploadId></InitiateMultipartUploadResult>`,
+				);
+			}
+			case "UploadPart": {
+				const n = Number(query.partNumber);
+				if (upload?.key !== key) return reply(404, errorXml("NoSuchUpload"));
+				if (!Number.isInteger(n) || n < 1 || n > 10_000)
+					return reply(400, errorXml("InvalidArgument"));
+				upload.parts.set(n, body);
+				return reply(200, "", { etag: etagOf(body) });
+			}
+			case "CompleteMultipartUpload": {
+				if (upload?.key !== key) return reply(404, errorXml("NoSuchUpload"));
+				const listed = [
+					...body
+						.toString("utf8")
+						.matchAll(
+							/<Part><PartNumber>(\d+)<\/PartNumber><ETag>([^<]*)<\/ETag><\/Part>/g,
+						),
+				].map(([, n, etag]) => ({
+					n: Number(n),
+					etag: unescapeXml(etag ?? ""),
+				}));
+				if (listed.length === 0) return reply(400, errorXml("MalformedXML"));
+				const parts: Buffer[] = [];
+				for (const [i, { n, etag }] of listed.entries()) {
+					const part = upload.parts.get(n);
+					if (part === undefined || etagOf(part) !== etag)
+						return reply(400, errorXml("InvalidPart"));
+					if (i > 0 && n <= (listed[i - 1]?.n ?? 0))
+						return reply(400, errorXml("InvalidPartOrder"));
+					parts.push(part);
+				}
+				// R2's rule: every part but the last has one size, and S3's minimum of 5 MiB.
+				const sizes = parts.slice(0, -1).map((p) => p.length);
+				if (sizes.some((size) => size !== sizes[0] || size < MIN_PART))
+					return reply(400, errorXml("EntityTooSmall"));
+				objects.set(key, Buffer.concat(parts));
+				uploads.delete(query.uploadId ?? "");
+				return reply(
+					200,
+					`<?xml version="1.0" encoding="UTF-8"?><CompleteMultipartUploadResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Bucket>${BUCKET}</Bucket><Key>${escapeXml(key)}</Key><ETag>&quot;x-${parts.length}&quot;</ETag></CompleteMultipartUploadResult>`,
+				);
+			}
+			case "AbortMultipartUpload":
+				uploads.delete(query.uploadId ?? "");
+				return reply(204);
 		}
 
 		const object = objects.get(key);

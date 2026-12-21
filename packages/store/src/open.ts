@@ -62,6 +62,8 @@ const S3_SCHEMES: Record<string, (url: string, env: Env) => S3Access> = {
 			endpoint: origin("CFFS_GATEWAY_URL", env.CFFS_GATEWAY_URL ?? ""),
 			accessKeyId: env.CFFS_S3_ACCESS_KEY_ID ?? "",
 			secretAccessKey: env.CFFS_S3_SECRET_ACCESS_KEY ?? "",
+			// The gateway buffers a whole part, about twice over, inside a ~128 MB worker isolate (S3.md).
+			partSize: 16 * 2 ** 20,
 		};
 	},
 };

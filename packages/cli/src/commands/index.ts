@@ -132,6 +132,7 @@ export async function runIndex(o: IndexOptions): Promise<void> {
 	const releases = await readCatalog(o.catalogDir);
 	const overrides = await readOverrides(o.catalogDir);
 	const store = openStore();
+	await store.verify();
 	const trees = await readTrees();
 	const work = await mkdtemp(join(tmpdir(), "almanac-index-"));
 	const pointers = new Map<string, Pointer>();

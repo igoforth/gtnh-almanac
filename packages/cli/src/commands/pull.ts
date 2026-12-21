@@ -12,6 +12,7 @@ export interface PullOptions {
  */
 export async function runPull(release: string, o: PullOptions): Promise<void> {
 	const store = openStore();
+	await store.verify();
 	const index = await readIndex(store);
 	const entry = index?.releases.find((r) => r.release === release);
 	const data = entry?.files?.["data.sqlite"];

@@ -70,6 +70,12 @@ describe("the file backend", () => {
 		expect(await readdir(dir)).toEqual([]);
 	});
 
+	it("creates its directory on verify", async () => {
+		const dir = join(await temp("verify"), "nested", "store");
+		await new FileStore(dir).verify();
+		expect(await readdir(dir)).toEqual([]);
+	});
+
 	it("treats a directory as no object", async () => {
 		const store = new FileStore(await temp("dir-key"));
 		await store.put("a/b/c", "x");

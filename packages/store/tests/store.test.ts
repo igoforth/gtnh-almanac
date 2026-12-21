@@ -65,6 +65,7 @@ function recording(store: Store, calls: string[]): Store {
 		head: (key) => store.head(key),
 		list: (prefix) => store.list(prefix),
 		delete: (key) => store.delete(key),
+		verify: () => store.verify(),
 	};
 }
 
@@ -85,6 +86,11 @@ describe.each(["file", "r2", "cffs"] as const)("the %s backend", (name) => {
 	afterEach(() => backend.close());
 
 	describe("objects", () => {
+		it("verifies a store that is there", async () => {
+			await store.verify();
+			await store.verify();
+		});
+
 		it("round-trips bytes and strings, and overwrites", async () => {
 			const bytes = Buffer.from(Array.from({ length: 256 }, (_, i) => i));
 			await store.put("a/bytes.bin", bytes);
@@ -347,6 +353,20 @@ describe.each(["file", "r2", "cffs"] as const)("the %s backend", (name) => {
 				writePointer(store, pointer({ builtAt: "yesterday" })),
 			).rejects.toThrow(/invalid/);
 
+			const p = pointer();
+			const files = {
+				...p.files,
+				"data.sqlite": { ...p.files["data.sqlite"], codec: "zstd" },
+			};
+			await expect(
+				writePointer(store, { ...p, files } as Pointer),
+			).rejects.toThrow(/invalid/);
+			await store.put(
+				layout.pointer("2.9.3"),
+				JSON.stringify({ ...p, addedLater: true }),
+			);
+			await expect(readPointer(store, "2.9.3")).rejects.toThrow(/invalid/);
+
 			await store.put(layout.pointer("2.9.2"), JSON.stringify(pointer()));
 			await expect(readPointer(store, "2.9.2")).rejects.toThrow(
 				/names release 2\.9\.3/,
@@ -409,6 +429,48 @@ describe.each(["file", "r2", "cffs"] as const)("the %s backend", (name) => {
 			await expect(
 				writeIndex(store, { releases: [first, first] }),
 			).rejects.toThrow(/each release appears once/);
+		});
+
+		it("reads an index with fields it does not know, and drops them", async () => {
+			const p = pointer();
+			const entry = {
+				release: "2.9.3",
+				status: "active",
+				reason: null,
+				channel: "stable",
+				schema: p.schema,
+				buildKey: p.buildKey,
+				contentHash: p.contentHash,
+				files: p.files,
+			} as const;
+			const later = {
+				releases: [
+					{
+						...entry,
+						addedLater: 1,
+						files: {
+							"data.sqlite": { ...p.files["data.sqlite"], codec: "zstd" },
+						},
+					},
+				],
+				generatedBy: "a newer almanac",
+			};
+			await store.put(layout.index, JSON.stringify(later));
+			expect(await readIndex(store)).toEqual({
+				releases: [
+					{ ...entry, files: { "data.sqlite": p.files["data.sqlite"] } },
+				],
+			});
+
+			await writeIndex(store, later as unknown as Index);
+			const written = JSON.parse(
+				(await store.get(layout.index))?.toString("utf8") ?? "",
+			);
+			expect(written).toEqual({
+				releases: [
+					{ ...entry, files: { "data.sqlite": p.files["data.sqlite"] } },
+				],
+			});
 		});
 	});
 });

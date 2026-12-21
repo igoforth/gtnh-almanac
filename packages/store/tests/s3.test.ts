@@ -132,20 +132,20 @@ describe("the S3 client", () => {
 		const dir = await temp("retry");
 		await writeFile(join(dir, "f"), "streamed");
 
-		s3.fail("PUT", "a", 1);
+		s3.fail("PutObject", "a", 1);
 		await store.put("a", "body");
-		s3.fail("PUT", "b", 1, "reset");
+		s3.fail("PutObject", "b", 1, "reset");
 		await store.upload("b", join(dir, "f"));
-		s3.fail("GET", "a", 2);
+		s3.fail("GetObject", "a", 2);
 		expect((await store.get("a"))?.toString()).toBe("body");
-		s3.fail("GET", "b", 1, "reset");
+		s3.fail("GetObject", "b", 1, "reset");
 		expect(await store.download("b", join(dir, "copy"))).toBe(true);
 		expect(await readFile(join(dir, "copy"), "utf8")).toBe("streamed");
-		s3.fail("HEAD", "a", 1);
+		s3.fail("HeadObject", "a", 1);
 		expect((await store.head("a"))?.size).toBe(4);
-		s3.fail("GET", "", 1);
+		s3.fail("ListObjectsV2", "", 1);
 		expect(await store.list("")).toHaveLength(2);
-		s3.fail("DELETE", "a", 1);
+		s3.fail("DeleteObject", "a", 1);
 		await store.delete("a");
 
 		expect(objectRequests("PUT", "a").map((r) => r.status)).toEqual([503, 200]);
@@ -161,7 +161,7 @@ describe("the S3 client", () => {
 
 	it("gives up after three tries", async () => {
 		const store = s3Store(s3);
-		s3.fail("GET", "a", 5);
+		s3.fail("GetObject", "a", 5);
 		await expect(store.get("a")).rejects.toThrow(
 			"GET r2://gtnh-almanac/a: HTTP 503 ServiceUnavailable",
 		);
@@ -189,13 +189,148 @@ describe("the S3 client", () => {
 		await expect(store.list("")).rejects.toThrow(/HTTP 404 NoSuchBucket/);
 	});
 
-	it("refuses a file over the 5 GiB single-PUT limit before sending anything", async () => {
-		const path = join(await temp("big"), "huge.zip");
-		await writeFile(path, "");
-		await truncate(path, 5 * 2 ** 30 + 1);
-		await expect(s3Store(s3).upload("packs/huge.zip", path)).rejects.toThrow(
-			/over the 5 GiB a single PUT takes/,
+	it("checks that the bucket exists", async () => {
+		await s3Store(s3).verify();
+		const missing = s3Store(s3, { bucket: "another-bucket" });
+		await expect(missing.verify()).rejects.toThrow(
+			`the store bucket another-bucket does not exist at ${s3.endpoint}`,
 		);
-		expect(s3.requests).toHaveLength(0);
+		expect(s3.requests.map((r) => [r.op, r.status])).toEqual([
+			["HeadBucket", 200],
+			["HeadBucket", 404],
+		]);
+	});
+
+	describe("multipart uploads", () => {
+		const MiB = 2 ** 20;
+		const file = async (bytes: Buffer) => {
+			const path = join(await temp("multipart"), "pack.zip");
+			await writeFile(path, bytes);
+			return path;
+		};
+		const ops = () => s3.requests.map((r) => r.op);
+
+		it("sends a file over the part size in equal parts, reassembled byte for byte", async () => {
+			const store = s3Store(s3, { partSize: 5 * MiB });
+			const body = randomBytes(10 * MiB + 123);
+			await store.upload("packs/2.9.3/p.zip", await file(body));
+			expect(ops()).toEqual([
+				"CreateMultipartUpload",
+				"UploadPart",
+				"UploadPart",
+				"UploadPart",
+				"CompleteMultipartUpload",
+			]);
+			const parts = s3.requests.filter((r) => r.op === "UploadPart");
+			expect(parts.map((r) => r.query.partNumber)).toEqual(["1", "2", "3"]);
+			expect(parts.map((r) => r.headers["content-length"])).toEqual([
+				String(5 * MiB),
+				String(5 * MiB),
+				"123",
+			]);
+			for (const r of parts) {
+				expect(r.headers["transfer-encoding"]).toBeUndefined();
+				expect(r.headers["x-amz-content-sha256"]).toBe("UNSIGNED-PAYLOAD");
+				expect(r.query.uploadId).toBe("u+/=&1");
+			}
+			expect(s3.objects.get("packs/2.9.3/p.zip")?.equals(body)).toBe(true);
+			expect(s3.uploads.size).toBe(0);
+		});
+
+		it("sends a file of exactly the part size in one PUT", async () => {
+			const body = randomBytes(5 * MiB);
+			await s3Store(s3, { partSize: 5 * MiB }).upload("k", await file(body));
+			expect(ops()).toEqual(["PutObject"]);
+			expect(s3.objects.get("k")?.equals(body)).toBe(true);
+		});
+
+		it("uses 64 MiB parts by default", async () => {
+			const path = join(await temp("default-part"), "sparse.zip");
+			await writeFile(path, "");
+			await truncate(path, 64 * MiB + 1);
+			await s3Store(s3).upload("big", path);
+			const parts = s3.requests.filter((r) => r.op === "UploadPart");
+			expect(parts.map((r) => r.headers["content-length"])).toEqual([
+				String(64 * MiB),
+				"1",
+			]);
+			expect(s3.objects.get("big")?.length).toBe(64 * MiB + 1);
+		});
+
+		it("retries a failed part on its own, and a completion that fails in its body", async () => {
+			const store = s3Store(s3, { partSize: 5 * MiB });
+			const body = randomBytes(10 * MiB + 1);
+			s3.fail("UploadPart", "k", 1);
+			s3.fail("UploadPart", "k", 1, "reset");
+			s3.fail("CompleteMultipartUpload", "k", 1, "200-error");
+			s3.fail("CreateMultipartUpload", "k", 1);
+			await store.upload("k", await file(body));
+			expect(
+				s3.requests.map((r) =>
+					r.op === "UploadPart"
+						? `part ${r.query.partNumber} ${r.status}`
+						: `${r.op} ${r.status}`,
+				),
+			).toEqual([
+				"CreateMultipartUpload 503",
+				"CreateMultipartUpload 200",
+				"part 1 503",
+				"part 1 -1",
+				"part 1 200",
+				"part 2 200",
+				"part 3 200",
+				"CompleteMultipartUpload 200",
+				"CompleteMultipartUpload 200",
+			]);
+			expect(s3.objects.get("k")?.equals(body)).toBe(true);
+			expect(s3.uploads.size).toBe(0);
+		});
+
+		it("aborts the upload when a part keeps failing, and reports the part's error", async () => {
+			const store = s3Store(s3, { partSize: 5 * MiB });
+			s3.fail("UploadPart", "k", 3);
+			await expect(
+				store.upload("k", await file(randomBytes(10 * MiB + 1))),
+			).rejects.toThrow(
+				"PUT r2://gtnh-almanac/k (part 1 of 3): HTTP 503 ServiceUnavailable",
+			);
+			expect(ops()).toEqual([
+				"CreateMultipartUpload",
+				"UploadPart",
+				"UploadPart",
+				"UploadPart",
+				"AbortMultipartUpload",
+			]);
+			expect(s3.uploads.size).toBe(0);
+			expect(s3.objects.has("k")).toBe(false);
+		});
+
+		it("says so when the abort fails too", async () => {
+			const store = s3Store(s3, { partSize: 5 * MiB });
+			s3.fail("CompleteMultipartUpload", "k", 3);
+			s3.fail("AbortMultipartUpload", "k", 3);
+			await expect(
+				store.upload("k", await file(randomBytes(5 * MiB + 1))),
+			).rejects.toThrow(
+				/^PUT r2:\/\/gtnh-almanac\/k \(complete\): HTTP 503 ServiceUnavailable.*; aborting upload u\+\/=&1 failed too: PUT r2:\/\/gtnh-almanac\/k \(abort\): HTTP 503/,
+			);
+			expect(s3.uploads.size).toBe(1);
+		});
+
+		it("refuses a file that needs more than 10,000 parts, before sending anything", async () => {
+			const path = join(await temp("huge"), "huge.zip");
+			await writeFile(path, "");
+			await truncate(path, 10_000 * 5 * MiB + 1);
+			await expect(
+				s3Store(s3, { partSize: 5 * MiB }).upload("huge", path),
+			).rejects.toThrow(/more than 10000 parts of 5242880 B/);
+			expect(s3.requests).toHaveLength(0);
+		});
+
+		it("refuses part sizes S3 does not take", () => {
+			expect(() => s3Store(s3, { partSize: MiB })).toThrow(
+				/outside S3's part sizes/,
+			);
+		});
 	});
 });

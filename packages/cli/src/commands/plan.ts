@@ -36,6 +36,7 @@ export async function computePlan(
 	const overrides = await readOverrides(catalogDir);
 	const acknowledged = await readAcknowledged(catalogDir);
 	const store = openStore();
+	await store.verify();
 	const trees = await readTrees();
 	const entries: PlanEntry[] = [];
 	for (const release of scope(releases, ids))

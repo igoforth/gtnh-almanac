@@ -6,12 +6,20 @@ const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 /** Release ids and run keys become key segments (DESIGN §9.2): no `/`, not empty, `.` or `..`. */
 const Segment = z.string().regex(/^(?!\.\.?$)[^/\0]+$/, "a single key segment");
 
-/** One object a build published: the sha256 and size of the stored (compressed) bytes. */
-export const StoredFile = z.strictObject({
+/*
+ * Consumers read `index.json` with whatever `almanac pull` they have, so its schemas strip fields they do
+ * not know: adding one is not a breaking change. Only the pipeline reads pointers, so `Pointer` stays strict
+ * throughout and a stray field is an error.
+ */
+
+const storedFile = {
 	key: z.string().min(1),
 	sha256: Sha256,
 	size: z.int().min(0),
-});
+};
+
+/** One object a build published: the sha256 and size of the stored (compressed) bytes. */
+export const StoredFile = z.object(storedFile);
 export type StoredFile = z.infer<typeof StoredFile>;
 
 /** `pointers/<release>.json`: the build a release currently serves (DESIGN §9.2). */
@@ -24,7 +32,7 @@ export const Pointer = z.strictObject({
 	staticKey: Segment,
 	contentHash: Sha256,
 	tableHashes: z.record(z.string(), Sha256),
-	files: z.record(z.string(), StoredFile),
+	files: z.record(z.string(), z.strictObject(storedFile)),
 	commit: z.string().min(1),
 	builtAt: z.iso.datetime({ offset: true }),
 	runner: z.string().min(1),
@@ -42,7 +50,7 @@ export const INDEX_STATUSES = [
 ] as const;
 
 /** One release in `index.json`; the build fields are `null` until it has a pointer. */
-export const IndexEntry = z.strictObject({
+export const IndexEntry = z.object({
 	release: Segment,
 	status: z.enum(INDEX_STATUSES),
 	reason: z.string().nullable(),
@@ -55,7 +63,7 @@ export const IndexEntry = z.strictObject({
 export type IndexEntry = z.infer<typeof IndexEntry>;
 
 /** `index.json`: every release in version order (DESIGN §15.3). */
-export const Index = z.strictObject({
+export const Index = z.object({
 	releases: z
 		.array(IndexEntry)
 		.refine(

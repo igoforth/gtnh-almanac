@@ -25,13 +25,23 @@ export interface S3Options {
 	attempts?: number;
 	/** Wait before the second try, doubled before each later one (default 1000 ms). */
 	retryDelayMs?: number;
+	/**
+	 * A file larger than this goes up as a multipart upload in parts of this size (default 64 MiB): it keeps
+	 * every request under Cloudflare's request-body cap. R2 wants every part but the last the same size, and
+	 * S3 at least 5 MiB.
+	 */
+	partSize?: number;
 }
 
 /** S3's rule for bucket names, without dots: 3-63 lowercase letters, digits and hyphens. */
 export const BUCKET_NAME = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
 
-/** S3 and R2 take a single PUT of up to 5 GiB; larger objects would need a multipart upload. */
-const MAX_PUT = 5 * 2 ** 30;
+const MiB = 2 ** 20;
+const DEFAULT_PART_SIZE = 64 * MiB;
+/** S3's bounds: parts of 5 MiB to 5 GiB (the last may be smaller), at most 10,000 of them. */
+const MIN_PART_SIZE = 5 * MiB;
+const MAX_PART_SIZE = 5 * 1024 * MiB;
+const MAX_PARTS = 10_000;
 const EMPTY_SHA256 =
 	"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
@@ -61,6 +71,12 @@ function decodeXml(text: string): string {
 					: (XML_ENTITIES[name] ?? ""),
 	);
 }
+
+const XML_ESCAPES: Record<string, string> = Object.fromEntries(
+	Object.entries(XML_ENTITIES).map(([name, c]) => [c, `&${name};`]),
+);
+const escapeXml = (text: string) =>
+	text.replace(/[&<>"']/g, (c) => XML_ESCAPES[c] ?? c);
 
 const element = (xml: string, name: string) => {
 	const match = new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml);
@@ -103,9 +119,16 @@ class HttpError extends Error {
 	}
 }
 
+/** A successful answer the client cannot use, such as a part without an ETag; trying again would not help. */
+class AnswerError extends Error {
+	override name = "S3Error";
+}
+
 /** 5xx and 429 are worth another try; other HTTP answers are final. Network errors are retried. */
 const retryable = (error: unknown) =>
-	!(error instanceof HttpError) || error.status >= 500 || error.status === 429;
+	error instanceof HttpError
+		? error.status >= 500 || error.status === 429
+		: !(error instanceof AnswerError);
 
 const describe = (error: unknown) => {
 	const e = error as Error & { cause?: { message?: string; code?: string } };
@@ -124,6 +147,9 @@ const drain = async (response: Response) => {
  */
 export class S3Store implements Store {
 	readonly url: string;
+	private readonly bucket: string;
+	private readonly endpoint: string;
+	/** `<endpoint>/<bucket>`. */
 	private readonly base: string;
 	private readonly credentials: {
 		accessKeyId: string;
@@ -131,6 +157,7 @@ export class S3Store implements Store {
 	};
 	private readonly attempts: number;
 	private readonly retryDelayMs: number;
+	private readonly partSize: number;
 	/** aws4fetch's per-day signing-key cache. */
 	private readonly signingKeys = new Map<string, ArrayBuffer>();
 
@@ -138,13 +165,24 @@ export class S3Store implements Store {
 		if (!BUCKET_NAME.test(options.bucket))
 			throw new Error(`invalid bucket name ${JSON.stringify(options.bucket)}`);
 		this.url = `${options.scheme}://${options.bucket}`;
-		this.base = `${options.endpoint.replace(/\/+$/, "")}/${options.bucket}`;
+		this.bucket = options.bucket;
+		this.endpoint = options.endpoint.replace(/\/+$/, "");
+		this.base = `${this.endpoint}/${options.bucket}`;
 		this.credentials = {
 			accessKeyId: options.accessKeyId,
 			secretAccessKey: options.secretAccessKey,
 		};
 		this.attempts = options.attempts ?? 3;
 		this.retryDelayMs = options.retryDelayMs ?? 1000;
+		this.partSize = options.partSize ?? DEFAULT_PART_SIZE;
+		if (
+			!Number.isSafeInteger(this.partSize) ||
+			this.partSize < MIN_PART_SIZE ||
+			this.partSize > MAX_PART_SIZE
+		)
+			throw new Error(
+				`partSize ${this.partSize} is outside S3's part sizes, 5 MiB to 5 GiB`,
+			);
 	}
 
 	private objectUrl(key: string): string {
@@ -152,7 +190,7 @@ export class S3Store implements Store {
 	}
 
 	private async send(
-		method: "GET" | "HEAD" | "PUT" | "DELETE",
+		method: "GET" | "HEAD" | "PUT" | "POST" | "DELETE",
 		url: string,
 		payloadSha256: string,
 		body?: Buffer | Blob,
@@ -240,14 +278,25 @@ export class S3Store implements Store {
 		});
 	}
 
+	/** HeadBucket: the bucket must exist, or every key would look missing and the store empty. */
+	async verify(): Promise<void> {
+		const what = `HEAD ${this.url}`;
+		await this.retry(what, async () => {
+			const response = await this.send("HEAD", this.base, EMPTY_SHA256);
+			if (response.status === 404)
+				throw new HttpError(
+					404,
+					`the store bucket ${this.bucket} does not exist at ${this.endpoint}`,
+				);
+			if (!response.ok) throw await this.error(what, response);
+		});
+	}
+
 	async upload(key: string, path: string): Promise<void> {
 		const url = this.objectUrl(key);
 		const what = `PUT ${this.url}/${key}`;
 		const { size } = await stat(path);
-		if (size > MAX_PUT)
-			throw new Error(
-				`${what}: ${path} is ${size} B, over the 5 GiB a single PUT takes`,
-			);
+		if (size > this.partSize) return this.uploadParts(what, url, path, size);
 		await this.retry(what, async () => {
 			// A file-backed Blob streams from disk and gives fetch its Content-Length; each try reopens it.
 			const body = await openAsBlob(path);
@@ -255,6 +304,86 @@ export class S3Store implements Store {
 			if (!response.ok) throw await this.error(what, response);
 			await drain(response);
 		});
+	}
+
+	/**
+	 * A multipart upload: create it, send each part as a ranged read of the file (retried on its own), then
+	 * complete it. Any failure aborts the upload, so no parts stay behind.
+	 */
+	private async uploadParts(
+		what: string,
+		url: string,
+		path: string,
+		size: number,
+	): Promise<void> {
+		const count = Math.ceil(size / this.partSize);
+		if (count > MAX_PARTS)
+			throw new Error(
+				`${what}: ${path} is ${size} B, more than ${MAX_PARTS} parts of ${this.partSize} B`,
+			);
+		const uploadId = await this.retry(`${what} (create)`, async () => {
+			const response = await this.send("POST", `${url}?uploads`, EMPTY_SHA256);
+			if (!response.ok) throw await this.error(`${what} (create)`, response);
+			const id = element(await response.text(), "UploadId");
+			if (!id)
+				throw new AnswerError(`${what} (create): no UploadId in the answer`);
+			return id;
+		});
+		const upload = `${url}?uploadId=${encode(uploadId)}`;
+		try {
+			const etags: string[] = [];
+			for (let n = 1; n <= count; n++) {
+				const part = `${what} (part ${n} of ${count})`;
+				const start = (n - 1) * this.partSize;
+				const end = Math.min(start + this.partSize, size);
+				etags.push(
+					await this.retry(part, async () => {
+						const body = (await openAsBlob(path)).slice(start, end);
+						const response = await this.send(
+							"PUT",
+							`${url}?partNumber=${n}&uploadId=${encode(uploadId)}`,
+							"UNSIGNED-PAYLOAD",
+							body,
+						);
+						if (!response.ok) throw await this.error(part, response);
+						await drain(response);
+						const etag = response.headers.get("etag");
+						if (!etag) throw new AnswerError(`${part}: no ETag in the answer`);
+						return etag;
+					}),
+				);
+			}
+			const complete = Buffer.from(
+				`<CompleteMultipartUpload>${etags.map((etag, i) => `<Part><PartNumber>${i + 1}</PartNumber><ETag>${escapeXml(etag)}</ETag></Part>`).join("")}</CompleteMultipartUpload>`,
+			);
+			const sha256 = createHash("sha256").update(complete).digest("hex");
+			await this.retry(`${what} (complete)`, async () => {
+				const response = await this.send("POST", upload, sha256, complete);
+				if (!response.ok)
+					throw await this.error(`${what} (complete)`, response);
+				// S3 may answer 200 and fail in the body; such a failure is worth another try.
+				const text = await response.text();
+				if (text.includes("<Error>"))
+					throw new Error(
+						`${element(text, "Code") ?? "Error"}: ${element(text, "Message") ?? ""}`,
+					);
+			});
+		} catch (error) {
+			const aborted = await this.retry(`${what} (abort)`, async () => {
+				const response = await this.send("DELETE", upload, EMPTY_SHA256);
+				if (!response.ok && response.status !== 404)
+					throw await this.error(`${what} (abort)`, response);
+				await drain(response);
+			}).then(
+				() => null,
+				(abort: unknown) => abort,
+			);
+			if (aborted === null) throw error;
+			throw new Error(
+				`${(error as Error).message}; aborting upload ${uploadId} failed too: ${(aborted as Error).message}`,
+				{ cause: error },
+			);
+		}
 	}
 
 	async download(key: string, path: string): Promise<boolean> {

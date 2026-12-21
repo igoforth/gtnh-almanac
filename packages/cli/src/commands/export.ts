@@ -72,6 +72,7 @@ export async function runExport(id: string, o: ExportOptions): Promise<void> {
 	const overrides = await readOverrides(o.catalogDir);
 	const acknowledged = await readAcknowledged(o.catalogDir);
 	const store = openStore();
+	await store.verify();
 	const trees = await readTrees();
 	const plan = await planRelease(
 		release,

@@ -23,4 +23,9 @@ export interface Store {
 	list(prefix: string): Promise<ObjectInfo[]>;
 	/** Deleting a missing object is not an error. */
 	delete(key: string): Promise<void>;
+	/**
+	 * Checks the store is there before work starts: an S3 bucket must exist (HeadBucket), and a `file:`
+	 * directory is created when missing.
+	 */
+	verify(): Promise<void>;
 }

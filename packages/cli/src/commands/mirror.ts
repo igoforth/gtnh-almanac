@@ -20,6 +20,7 @@ export async function runMirror(
 ): Promise<void> {
 	const releases = await readCatalog(o.catalogDir);
 	const store = openStore();
+	await store.verify();
 	const updated = new Map<string, Release>();
 	for (const release of scope(releases, ids)) {
 		let entry = release;
