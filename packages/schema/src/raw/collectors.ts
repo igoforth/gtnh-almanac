@@ -131,11 +131,14 @@ export const NeiRecipeRecord = z.strictObject({
 	fake: z.boolean().optional(),
 });
 
-/** A block as placed: registry name and world meta. */
+/** A registry name and meta. `blocks` and `chisel` write the item form; structure palettes write the world form. */
 export const BlockRef = z.strictObject({
 	r: z.string().min(1),
 	m: z.int().min(0).max(32767),
 });
+
+/** A palette entry: the block as placed (world form), plus the item a player places to get it, when one exists. */
+export const PaletteEntry = BlockRef.extend({ item: BlockRef.optional() });
 
 const rgb = z.int().min(0).max(0xffffff);
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
@@ -186,7 +189,7 @@ export const StructureRecord = z.strictObject({
 	size: z.tuple([z.int().min(1), z.int().min(1), z.int().min(1)]),
 	origin: z.tuple([z.int().min(0), z.int().min(0), z.int().min(0)]),
 	facing: z.enum(["north", "south", "east", "west", "up", "down"]),
-	palette: z.array(BlockRef).min(1),
+	palette: z.array(PaletteEntry).min(1),
 	runs: z.array(z.int().min(0)),
 });
 

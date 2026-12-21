@@ -57,7 +57,7 @@ export function addTooltips(
 
 /**
  * Multiblock structures (DESIGN §5.3). The controller resolves as a subject; data NBT on it stays data, so
- * the structure belongs to the item. The palette is stored as item keys, and the runs must cover the box
+ * the structure belongs to the item. The palette is stored as `{block, item}` keys (world form, then the placed item or null), and the runs must cover the box
  * exactly with palette indices that exist, or the record is rejected.
  */
 export function addStructures(
@@ -99,7 +99,12 @@ export function addStructures(
 			size: canonicalJson(s.size),
 			origin: canonicalJson(s.origin),
 			facing: s.facing,
-			palette: canonicalJson(s.palette.map((b) => itemKey(b.r, b.m))),
+			palette: canonicalJson(
+				s.palette.map((b) => ({
+					block: itemKey(b.r, b.m),
+					item: b.item === undefined ? null : itemKey(b.item.r, b.item.m),
+				})),
+			),
 			runs: canonicalJson(s.runs),
 		};
 		if (!model.addStructure({ ...row, content: canonicalJson(row) }))

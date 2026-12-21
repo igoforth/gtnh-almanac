@@ -106,7 +106,7 @@ describe("the fixture's client data", () => {
 		);
 	});
 
-	it("writes structures with sorted tiers and the palette as item keys", () => {
+	it("writes structures with sorted tiers and the palette as world and item keys", () => {
 		expect(
 			rows(
 				data,
@@ -121,7 +121,7 @@ describe("the fixture's client data", () => {
 				origin: "[1,0,0]",
 				facing: "north",
 				palette:
-					'["minecraft:air@0","gregtech:gt.blockcasings2@0","gregtech:gt.blockmachines@1170"]',
+					'[{"block":"minecraft:air@0","item":null},{"block":"gregtech:gt.blockcasings2@0","item":"gregtech:gt.blockcasings2@0"},{"block":"gregtech:gt.blockmachines@0","item":"gregtech:gt.blockmachines@1170"}]',
 				runs: "[1,1,2,1,1,1,1,3]",
 			},
 			{
@@ -131,7 +131,8 @@ describe("the fixture's client data", () => {
 				size: "[1,2,1]",
 				origin: "[0,0,0]",
 				facing: "north",
-				palette: '["minecraft:air@0","gregtech:gt.blockcasings2@1"]',
+				palette:
+					'[{"block":"minecraft:air@0","item":null},{"block":"gregtech:gt.blockcasings2@1","item":null}]',
 				runs: "[1,1,0,1]",
 			},
 		]);

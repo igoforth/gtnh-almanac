@@ -435,6 +435,7 @@ describe("options.txt", () => {
 				"fullscreen:false",
 				"maxFps:20",
 				"snooperEnabled:false",
+				"fboEnable:true",
 				"",
 			].join("\n"),
 		);

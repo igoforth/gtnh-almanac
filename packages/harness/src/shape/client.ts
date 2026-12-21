@@ -48,6 +48,8 @@ export function clientOptions(lang: string): Record<string, string> {
 		fullscreen: "false",
 		maxFps: "20",
 		snooperEnabled: "false",
+		// The icon collectors render into framebuffers.
+		fboEnable: "true",
 	};
 }
 

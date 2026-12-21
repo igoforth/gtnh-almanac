@@ -132,7 +132,7 @@ CREATE TABLE structures (
   size TEXT NOT NULL CHECK (json_valid(size)),          -- [x, y, z]
   origin TEXT NOT NULL CHECK (json_valid(origin)),      -- the controller's position in the box
   facing TEXT NOT NULL,
-  palette TEXT NOT NULL CHECK (json_valid(palette)),    -- JSON array of item keys; entry 0 is air
+  palette TEXT NOT NULL CHECK (json_valid(palette)),    -- [{block, item}]: world-form key, placed-item key or null; entry 0 is air
   runs TEXT NOT NULL CHECK (json_valid(runs)),          -- [paletteIndex, count, …] over (y * sz + z) * sx + x
   PRIMARY KEY (controller, tiers)
 ) STRICT, WITHOUT ROWID;
