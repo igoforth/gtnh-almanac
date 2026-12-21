@@ -537,5 +537,408 @@
     "subject": "nei:witchery_cooking/alkalus.main.nei.NEI_Handler_Oven",
     "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
     "untilBuildKey": "c40a80d74b926ca9c6dc1e176115fb2c87bc7d3e081e41070354052dcd64fb8b"
+  },
+  {
+    "release": "2.7.0",
+    "gate": "G7",
+    "subject": "nei:net.bdew.neiaddons.forestry.bees.BeeProduceHandler",
+    "reason": "The bee's products are all stored as outputs (DESIGN §6.4), so about two thirds of the page's recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e4be515b98da98969c2eb1cfc765e4b9baa934bd1834418282addd94fba5d469"
+  },
+  {
+    "release": "2.7.0",
+    "gate": "G7",
+    "subject": "nei:enhancedlootbags/eu.usrv.enhancedlootbags.integration.nei.LootBagRecipeHandler",
+    "reason": "The NBT of OpenComputers disks is identity whether or not NEI lists them (DESIGN §6.1), so the recipes with a disk get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for these recipes.",
+    "untilBuildKey": "e4be515b98da98969c2eb1cfc765e4b9baa934bd1834418282addd94fba5d469"
+  },
+  {
+    "release": "2.7.1",
+    "gate": "G7",
+    "subject": "nei:net.bdew.neiaddons.forestry.bees.BeeProduceHandler",
+    "reason": "The bee's products are all stored as outputs (DESIGN §6.4), so about two thirds of the page's recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "20f47626cfe518fa47c698c2c938ab4853a08987dd709f0be41edf08bdd58467"
+  },
+  {
+    "release": "2.7.1",
+    "gate": "G7",
+    "subject": "nei:enhancedlootbags/eu.usrv.enhancedlootbags.integration.nei.LootBagRecipeHandler",
+    "reason": "The NBT of OpenComputers disks is identity whether or not NEI lists them (DESIGN §6.1), so the recipes with a disk get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for these recipes.",
+    "untilBuildKey": "20f47626cfe518fa47c698c2c938ab4853a08987dd709f0be41edf08bdd58467"
+  },
+  {
+    "release": "2.7.2",
+    "gate": "G7",
+    "subject": "nei:net.bdew.neiaddons.forestry.bees.BeeProduceHandler",
+    "reason": "The bee's products are all stored as outputs (DESIGN §6.4), so about two thirds of the page's recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "eb44bcbda4225e8f3f6ae61da88c566d4b997b475e37862eebbde64a8c4175f5"
+  },
+  {
+    "release": "2.7.2",
+    "gate": "G7",
+    "subject": "nei:enhancedlootbags/eu.usrv.enhancedlootbags.integration.nei.LootBagRecipeHandler",
+    "reason": "The NBT of OpenComputers disks is identity whether or not NEI lists them (DESIGN §6.1), so the recipes with a disk get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for these recipes.",
+    "untilBuildKey": "eb44bcbda4225e8f3f6ae61da88c566d4b997b475e37862eebbde64a8c4175f5"
+  },
+  {
+    "release": "2.7.3",
+    "gate": "G7",
+    "subject": "nei:net.bdew.neiaddons.forestry.bees.BeeProduceHandler",
+    "reason": "The bee's products are all stored as outputs (DESIGN §6.4), so about two thirds of the page's recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "522d3c358c79c92072b9fc6dfa4cff091df7ef53211762cbb4a6fa77f1d09f48"
+  },
+  {
+    "release": "2.7.3",
+    "gate": "G7",
+    "subject": "nei:enhancedlootbags/eu.usrv.enhancedlootbags.integration.nei.LootBagRecipeHandler",
+    "reason": "The NBT of OpenComputers disks is identity whether or not NEI lists them (DESIGN §6.1), so the recipes with a disk get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for these recipes.",
+    "untilBuildKey": "522d3c358c79c92072b9fc6dfa4cff091df7ef53211762cbb4a6fa77f1d09f48"
+  },
+  {
+    "release": "2.7.4",
+    "gate": "G7",
+    "subject": "nei:net.bdew.neiaddons.forestry.bees.BeeProduceHandler",
+    "reason": "The bee's products are all stored as outputs (DESIGN §6.4), so about two thirds of the page's recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "eb5eaae667e2889c6c9be7fb784622dd865cf6bf2b43c0e789ed69818f5df5fe"
+  },
+  {
+    "release": "2.7.4",
+    "gate": "G7",
+    "subject": "nei:enhancedlootbags/eu.usrv.enhancedlootbags.integration.nei.LootBagRecipeHandler",
+    "reason": "The NBT of OpenComputers disks is identity whether or not NEI lists them (DESIGN §6.1), so the recipes with a disk get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for these recipes.",
+    "untilBuildKey": "eb5eaae667e2889c6c9be7fb784622dd865cf6bf2b43c0e789ed69818f5df5fe"
+  },
+  {
+    "release": "2.8.0",
+    "gate": "G7",
+    "subject": "nei:net.bdew.neiaddons.forestry.bees.BeeProduceHandler",
+    "reason": "The bee's products are all stored as outputs (DESIGN §6.4), so about two thirds of the page's recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "f92b115f19207bb43777f99625733a259d873872017fe27042ec7f0dafecbb68"
+  },
+  {
+    "release": "2.8.0",
+    "gate": "G7",
+    "subject": "nei:enhancedlootbags/eu.usrv.enhancedlootbags.integration.nei.LootBagRecipeHandler",
+    "reason": "The NBT of OpenComputers disks is identity whether or not NEI lists them (DESIGN §6.1), so the recipes with a disk get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for these recipes.",
+    "untilBuildKey": "f92b115f19207bb43777f99625733a259d873872017fe27042ec7f0dafecbb68"
+  },
+  {
+    "release": "2.8.0",
+    "gate": "G7",
+    "subject": "nei:etfuturum.blastfurnace/ganymedes01.etfuturum.compat.nei.BlastFurnaceRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "f92b115f19207bb43777f99625733a259d873872017fe27042ec7f0dafecbb68"
+  },
+  {
+    "release": "2.8.0",
+    "gate": "G7",
+    "subject": "nei:etfuturum.smoker/ganymedes01.etfuturum.compat.nei.SmokerRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "f92b115f19207bb43777f99625733a259d873872017fe27042ec7f0dafecbb68"
+  },
+  {
+    "release": "2.8.0",
+    "gate": "G7",
+    "subject": "nei:fuel/codechicken.nei.recipe.FuelRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "f92b115f19207bb43777f99625733a259d873872017fe27042ec7f0dafecbb68"
+  },
+  {
+    "release": "2.8.0",
+    "gate": "G7",
+    "subject": "nei:tonius.neiintegration.mods.railcraft.RecipeHandlerBlastFurnace",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "f92b115f19207bb43777f99625733a259d873872017fe27042ec7f0dafecbb68"
+  },
+  {
+    "release": "2.8.0",
+    "gate": "G7",
+    "subject": "nei:witchery_cooking/alkalus.main.nei.NEI_Handler_Oven",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "f92b115f19207bb43777f99625733a259d873872017fe27042ec7f0dafecbb68"
+  },
+  {
+    "release": "2.8.1",
+    "gate": "G7",
+    "subject": "nei:net.bdew.neiaddons.forestry.bees.BeeProduceHandler",
+    "reason": "The bee's products are all stored as outputs (DESIGN §6.4), so about two thirds of the page's recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "4a6eba3679a25e45a13529f62e16f34fa7f17cb8adcfc8aa00eb40ffdccf9fbf"
+  },
+  {
+    "release": "2.8.1",
+    "gate": "G7",
+    "subject": "nei:enhancedlootbags/eu.usrv.enhancedlootbags.integration.nei.LootBagRecipeHandler",
+    "reason": "The NBT of OpenComputers disks is identity whether or not NEI lists them (DESIGN §6.1), so the recipes with a disk get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for these recipes.",
+    "untilBuildKey": "4a6eba3679a25e45a13529f62e16f34fa7f17cb8adcfc8aa00eb40ffdccf9fbf"
+  },
+  {
+    "release": "2.8.2",
+    "gate": "G7",
+    "subject": "nei:net.bdew.neiaddons.forestry.bees.BeeProduceHandler",
+    "reason": "The bee's products are all stored as outputs (DESIGN §6.4), so about two thirds of the page's recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "6c8df97f2c36139c5b73af00f502a19bb552f35cd77f371e6d2649415c9d78f0"
+  },
+  {
+    "release": "2.8.2",
+    "gate": "G7",
+    "subject": "nei:enhancedlootbags/eu.usrv.enhancedlootbags.integration.nei.LootBagRecipeHandler",
+    "reason": "The NBT of OpenComputers disks is identity whether or not NEI lists them (DESIGN §6.1), so the recipes with a disk get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for these recipes.",
+    "untilBuildKey": "6c8df97f2c36139c5b73af00f502a19bb552f35cd77f371e6d2649415c9d78f0"
+  },
+  {
+    "release": "2.8.3",
+    "gate": "G7",
+    "subject": "nei:net.bdew.neiaddons.forestry.bees.BeeProduceHandler",
+    "reason": "The bee's products are all stored as outputs (DESIGN §6.4), so about two thirds of the page's recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "26fdd36d8dd16b7edbc5cb64ec3bc2a794d45a9d42112463d22c764ca0444b4f"
+  },
+  {
+    "release": "2.8.3",
+    "gate": "G7",
+    "subject": "nei:enhancedlootbags/eu.usrv.enhancedlootbags.integration.nei.LootBagRecipeHandler",
+    "reason": "The NBT of OpenComputers disks is identity whether or not NEI lists them (DESIGN §6.1), so the recipes with a disk get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for these recipes.",
+    "untilBuildKey": "26fdd36d8dd16b7edbc5cb64ec3bc2a794d45a9d42112463d22c764ca0444b4f"
+  },
+  {
+    "release": "2.8.4",
+    "gate": "G7",
+    "subject": "nei:net.bdew.neiaddons.forestry.bees.BeeProduceHandler",
+    "reason": "The bee's products are all stored as outputs (DESIGN §6.4), so about two thirds of the page's recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "ea73af4d6d38e4f931d5b4b763b67e13a87d8f0dfa78efb7e683dd7ff49298be"
+  },
+  {
+    "release": "2.8.4",
+    "gate": "G7",
+    "subject": "nei:enhancedlootbags/eu.usrv.enhancedlootbags.integration.nei.LootBagRecipeHandler",
+    "reason": "The NBT of OpenComputers disks is identity whether or not NEI lists them (DESIGN §6.1), so the recipes with a disk get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for these recipes.",
+    "untilBuildKey": "ea73af4d6d38e4f931d5b4b763b67e13a87d8f0dfa78efb7e683dd7ff49298be"
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G7",
+    "subject": "nei:net.bdew.neiaddons.forestry.bees.BeeProduceHandler",
+    "reason": "The bee's products are all stored as outputs (DESIGN §6.4), so about two thirds of the page's recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "484eff9a58bdf146634a7bcfd741e36839b6af52c2c46830cfa45e71baf741d4"
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G7",
+    "subject": "nei:enhancedlootbags/eu.usrv.enhancedlootbags.integration.nei.LootBagRecipeHandler",
+    "reason": "The NBT of OpenComputers disks is identity whether or not NEI lists them (DESIGN §6.1), so the recipes with a disk get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for these recipes.",
+    "untilBuildKey": "484eff9a58bdf146634a7bcfd741e36839b6af52c2c46830cfa45e71baf741d4"
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G7",
+    "subject": "gt:gt.recipe.laserengraver",
+    "reason": "The NBT of OpenComputers disks is identity whether or not NEI lists them (DESIGN §6.1), so the recipes with a disk get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for these recipes.",
+    "untilBuildKey": "484eff9a58bdf146634a7bcfd741e36839b6af52c2c46830cfa45e71baf741d4"
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G7",
+    "subject": "nei:etfuturum.blastfurnace/ganymedes01.etfuturum.compat.nei.BlastFurnaceRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "484eff9a58bdf146634a7bcfd741e36839b6af52c2c46830cfa45e71baf741d4"
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G7",
+    "subject": "nei:etfuturum.smoker/ganymedes01.etfuturum.compat.nei.SmokerRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "484eff9a58bdf146634a7bcfd741e36839b6af52c2c46830cfa45e71baf741d4"
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G7",
+    "subject": "nei:fuel/codechicken.nei.recipe.FuelRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "484eff9a58bdf146634a7bcfd741e36839b6af52c2c46830cfa45e71baf741d4"
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G7",
+    "subject": "nei:tonius.neiintegration.mods.railcraft.RecipeHandlerBlastFurnace",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "484eff9a58bdf146634a7bcfd741e36839b6af52c2c46830cfa45e71baf741d4"
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G7",
+    "subject": "nei:witchery_cooking/alkalus.main.nei.NEI_Handler_Oven",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "484eff9a58bdf146634a7bcfd741e36839b6af52c2c46830cfa45e71baf741d4"
+  },
+  {
+    "release": "2.9.1",
+    "gate": "G7",
+    "subject": "nei:net.bdew.neiaddons.forestry.bees.BeeProduceHandler",
+    "reason": "The bee's products are all stored as outputs (DESIGN §6.4), so about two thirds of the page's recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "14b4ca7537fde489c339b1024e404b86644b1d959e7726197ec637cc305fabc9"
+  },
+  {
+    "release": "2.9.1",
+    "gate": "G7",
+    "subject": "nei:enhancedlootbags/eu.usrv.enhancedlootbags.integration.nei.LootBagRecipeHandler",
+    "reason": "The NBT of OpenComputers disks is identity whether or not NEI lists them (DESIGN §6.1), so the recipes with a disk get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for these recipes.",
+    "untilBuildKey": "14b4ca7537fde489c339b1024e404b86644b1d959e7726197ec637cc305fabc9"
+  },
+  {
+    "release": "2.9.1",
+    "gate": "G7",
+    "subject": "gt:gt.recipe.laserengraver",
+    "reason": "The NBT of OpenComputers disks is identity whether or not NEI lists them (DESIGN §6.1), so the recipes with a disk get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for these recipes.",
+    "untilBuildKey": "14b4ca7537fde489c339b1024e404b86644b1d959e7726197ec637cc305fabc9"
+  },
+  {
+    "release": "2.9.1",
+    "gate": "G7",
+    "subject": "nei:etfuturum.blastfurnace/ganymedes01.etfuturum.compat.nei.BlastFurnaceRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "14b4ca7537fde489c339b1024e404b86644b1d959e7726197ec637cc305fabc9"
+  },
+  {
+    "release": "2.9.1",
+    "gate": "G7",
+    "subject": "nei:etfuturum.smoker/ganymedes01.etfuturum.compat.nei.SmokerRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "14b4ca7537fde489c339b1024e404b86644b1d959e7726197ec637cc305fabc9"
+  },
+  {
+    "release": "2.9.1",
+    "gate": "G7",
+    "subject": "nei:fuel/codechicken.nei.recipe.FuelRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "14b4ca7537fde489c339b1024e404b86644b1d959e7726197ec637cc305fabc9"
+  },
+  {
+    "release": "2.9.1",
+    "gate": "G7",
+    "subject": "nei:tonius.neiintegration.mods.railcraft.RecipeHandlerBlastFurnace",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "14b4ca7537fde489c339b1024e404b86644b1d959e7726197ec637cc305fabc9"
+  },
+  {
+    "release": "2.9.1",
+    "gate": "G7",
+    "subject": "nei:witchery_cooking/alkalus.main.nei.NEI_Handler_Oven",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "14b4ca7537fde489c339b1024e404b86644b1d959e7726197ec637cc305fabc9"
+  },
+  {
+    "release": "2.9.2",
+    "gate": "G7",
+    "subject": "nei:net.bdew.neiaddons.forestry.bees.BeeProduceHandler",
+    "reason": "The bee's products are all stored as outputs (DESIGN §6.4), so about two thirds of the page's recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e3d10dd2208560505cf6876d8ee61262e1b630fe1e219bb1b1899b91f974445c"
+  },
+  {
+    "release": "2.9.2",
+    "gate": "G7",
+    "subject": "nei:enhancedlootbags/eu.usrv.enhancedlootbags.integration.nei.LootBagRecipeHandler",
+    "reason": "The NBT of OpenComputers disks is identity whether or not NEI lists them (DESIGN §6.1), so the recipes with a disk get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for these recipes.",
+    "untilBuildKey": "e3d10dd2208560505cf6876d8ee61262e1b630fe1e219bb1b1899b91f974445c"
+  },
+  {
+    "release": "2.9.2",
+    "gate": "G7",
+    "subject": "nei:etfuturum.blastfurnace/ganymedes01.etfuturum.compat.nei.BlastFurnaceRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e3d10dd2208560505cf6876d8ee61262e1b630fe1e219bb1b1899b91f974445c"
+  },
+  {
+    "release": "2.9.2",
+    "gate": "G7",
+    "subject": "nei:etfuturum.smoker/ganymedes01.etfuturum.compat.nei.SmokerRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e3d10dd2208560505cf6876d8ee61262e1b630fe1e219bb1b1899b91f974445c"
+  },
+  {
+    "release": "2.9.2",
+    "gate": "G7",
+    "subject": "nei:fuel/codechicken.nei.recipe.FuelRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e3d10dd2208560505cf6876d8ee61262e1b630fe1e219bb1b1899b91f974445c"
+  },
+  {
+    "release": "2.9.2",
+    "gate": "G7",
+    "subject": "nei:tonius.neiintegration.mods.railcraft.RecipeHandlerBlastFurnace",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e3d10dd2208560505cf6876d8ee61262e1b630fe1e219bb1b1899b91f974445c"
+  },
+  {
+    "release": "2.9.2",
+    "gate": "G7",
+    "subject": "nei:witchery_cooking/alkalus.main.nei.NEI_Handler_Oven",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e3d10dd2208560505cf6876d8ee61262e1b630fe1e219bb1b1899b91f974445c"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "nei:net.bdew.neiaddons.forestry.bees.BeeProduceHandler",
+    "reason": "The bee's products are all stored as outputs (DESIGN §6.4), so about two thirds of the page's recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e8e9ddd7f0525312465794b93a16a8197ca9d62eb258238696490164cf787ee2"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "nei:enhancedlootbags/eu.usrv.enhancedlootbags.integration.nei.LootBagRecipeHandler",
+    "reason": "The NBT of OpenComputers disks is identity whether or not NEI lists them (DESIGN §6.1), so the recipes with a disk get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for these recipes.",
+    "untilBuildKey": "e8e9ddd7f0525312465794b93a16a8197ca9d62eb258238696490164cf787ee2"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "nei:etfuturum.blastfurnace/ganymedes01.etfuturum.compat.nei.BlastFurnaceRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e8e9ddd7f0525312465794b93a16a8197ca9d62eb258238696490164cf787ee2"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "nei:etfuturum.smoker/ganymedes01.etfuturum.compat.nei.SmokerRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e8e9ddd7f0525312465794b93a16a8197ca9d62eb258238696490164cf787ee2"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "nei:fuel/codechicken.nei.recipe.FuelRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e8e9ddd7f0525312465794b93a16a8197ca9d62eb258238696490164cf787ee2"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "nei:tonius.neiintegration.mods.railcraft.RecipeHandlerBlastFurnace",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e8e9ddd7f0525312465794b93a16a8197ca9d62eb258238696490164cf787ee2"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "nei:witchery_cooking/alkalus.main.nei.NEI_Handler_Oven",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e8e9ddd7f0525312465794b93a16a8197ca9d62eb258238696490164cf787ee2"
+  },
+  {
+    "release": "2.8.0",
+    "gate": "G4",
+    "subject": "missing-categories",
+    "reason": "Real pack changes from 2.7.4: ten pages have a new id and all their outputs, GregTech's own map has the 3 recipes of the old LFTR sparging page, and ProjectRed's shaped page is empty because 19 of its 21 outputs moved to normal crafting. Approved by the owner 2026-12-21."
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G4",
+    "subject": "missing-categories",
+    "reason": "Real pack changes from 2.8.4: most of the 33 pages have a new id, a merged GT map or a replacement mod (CropsNH, Aspect Recipe Index). The old crop breeding, BartWorks HTGR, BartWorks ore and IC2 lathe pages are gone. Approved by the owner 2026-12-21."
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G4",
+    "subject": "items",
+    "reason": "Real pack change from 2.8.4: +17% items (51,502 to 60,346), mostly GregTech, with about 12,100 new and 3,500 removed GregTech item keys. Approved by the owner 2026-12-21."
   }
 ]
