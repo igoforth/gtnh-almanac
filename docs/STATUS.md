@@ -87,8 +87,6 @@
 
 **Open**
 
-- **`almanac promote` does not rewrite `index.json`,** so `pull` serves the old build until the next index job.
-  Promote should refresh the index itself.
 - **G5 differences on 108 maps are notes,** not yet studied. The likely causes: NEI permutation lists against ore
   members, NEI-only display recipes, and EU/t differences.
 - **BlockRenderer6343 also previews non-GT StructureLib multiblocks.** Those are not exported yet.
