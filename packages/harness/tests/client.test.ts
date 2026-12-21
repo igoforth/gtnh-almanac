@@ -510,7 +510,7 @@ describe("library downloads", () => {
 	const good = Buffer.from("the right bytes");
 	const sha1 = createHash("sha1").update(good).digest("hex");
 
-	/** `/missing/` answers 404, `/wrong/` serves other bytes, `/flaky/` fails once with 503, `/good/` serves the library. */
+	/** `/missing/` answers 404, `/wrong/` other bytes, `/flaky/` fails once with 503, `/limited/` always 429, `/good/` the library. */
 	const serve = async () => {
 		const requests: string[] = [];
 		let flaky = 0;
@@ -518,6 +518,8 @@ describe("library downloads", () => {
 			requests.push(req.url ?? "");
 			if (req.url?.startsWith("/missing/")) return res.writeHead(404).end();
 			if (req.url?.startsWith("/wrong/")) return res.end("wrong bytes!!!!");
+			if (req.url?.startsWith("/limited/"))
+				return res.writeHead(429, { "retry-after": "30" }).end();
 			if (req.url?.startsWith("/flaky/") && flaky++ === 0)
 				return res.writeHead(503).end();
 			res.end(good);
@@ -566,6 +568,43 @@ describe("library downloads", () => {
 		} finally {
 			await close();
 		}
+	});
+
+	it("moves from a rate-limited host to the next one without waiting", async () => {
+		const { base, requests, close } = await serve();
+		try {
+			const used = await fetchVerified(
+				[`${base}/limited/a.jar`, `${base}/good/a.jar`],
+				join(await temp("libs"), "a.jar"),
+				{ sha1, size: null },
+			);
+			expect(used).toBe(`${base}/good/a.jar`);
+			expect(requests).toEqual(["/limited/a.jar", "/good/a.jar"]);
+		} finally {
+			await close();
+		}
+	});
+
+	it("looks on the other hosts under the path of the library's own URL", () => {
+		const central =
+			"org/lwjgl/lwjgl-jemalloc/3.4.3/lwjgl-jemalloc-3.4.3-natives-linux.jar";
+		const { urls } = resolveLibrary(
+			{
+				name: "org.lwjgl:lwjgl-jemalloc-natives-linux:3.4.3",
+				downloads: {
+					artifact: {
+						url: `https://repo1.maven.org/maven2/${central}`,
+						sha1,
+						size: good.length,
+					},
+				},
+			},
+			linux,
+		);
+		expect(urls.slice(0, 2)).toEqual([
+			`https://repo1.maven.org/maven2/${central}`,
+			`https://nexus.gtnewhorizons.com/repository/public/${central}`,
+		]);
 	});
 
 	it("retries a server error on the same URL, and names every URL when none works", async () => {

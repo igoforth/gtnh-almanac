@@ -212,6 +212,15 @@ export function compareVersions(a: string, b: string): number {
 
 const withSlash = (url: string) => (url.endsWith("/") ? url : `${url}/`);
 
+/**
+ * The path a library's own URL has below its Maven host, or null for any other host. A patch can store a library
+ * under another path than its URL's: `lwjgl-jemalloc-natives-linux` comes from `lwjgl-jemalloc`'s directory.
+ */
+const hostedPath = (url: string | undefined): string | null => {
+	const host = LIBRARY_HOSTS.find((h) => url?.startsWith(h));
+	return host === undefined ? null : (url as string).slice(host.length);
+};
+
 /** Where a library comes from: its own URL first, then each fallback host, then a GitHub release asset. */
 export function resolveLibrary(
 	lib: PatchLibrary,
@@ -238,11 +247,12 @@ export function resolveLibrary(
 			? lib.downloads?.artifact
 			: lib.downloads?.classifiers?.[classifier];
 	const path = artifact?.path ?? mavenPath(lib.name, classifier ?? undefined);
+	const paths = [hostedPath(artifact?.url), path].filter((x) => x !== null);
 	const urls = [
 		lib["MMC-absoluteUrl"],
 		artifact?.url,
 		lib.url === undefined ? undefined : `${withSlash(lib.url)}${path}`,
-		...hosts.map((h) => `${withSlash(h)}${path}`),
+		...paths.flatMap((x) => hosts.map((h) => `${withSlash(h)}${x}`)),
 		releaseAsset(lib.name, path),
 	].filter((u): u is string => u !== undefined && u !== "");
 	return {

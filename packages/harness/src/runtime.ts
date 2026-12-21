@@ -40,17 +40,32 @@ export interface Expected {
 
 class Mismatch extends Error {}
 
+/** A server error or a rate limit, with the wait the server asked for, if it named one. */
+class Busy extends Error {
+	readonly retryAfterMs: number;
+
+	constructor(status: number, retryAfter: string | null) {
+		super(`HTTP ${status}`);
+		const seconds = Number(retryAfter);
+		this.retryAfterMs = Number.isFinite(seconds) ? seconds * 1_000 : 0;
+	}
+}
+
+/** The longest wait between two rounds, whatever a server asks for. */
+const MAX_WAIT_MS = 60_000;
+
 /**
  * Downloads `dest` from the first URL that serves the expected bytes; a file already in place with the expected
  * size is kept. Each body streams through sha1 into `<dest>.part` and is renamed only after it checks out. A URL
- * that answers with an error status or the wrong bytes moves on to the next one; a dropped connection retries the
- * same URL up to `attempts` times. Returns the URL used, or null for a file that was already there.
+ * that answers with an error status or the wrong bytes is dropped. One that is busy or drops the connection gets
+ * another try after every other URL had its turn, over up to `attempts` rounds with a growing wait between them.
+ * Returns the URL used, or null for a file that was already there.
  */
 export async function fetchVerified(
 	urls: readonly string[],
 	dest: string,
 	expected: Expected,
-	attempts = 3,
+	attempts = 4,
 ): Promise<string | null> {
 	const have = await sizeOf(dest);
 	if (have !== null && (expected.size === null || have === expected.size))
@@ -58,25 +73,30 @@ export async function fetchVerified(
 	if (urls.length === 0) throw new Error(`${dest} is missing and has no URL`);
 	await mkdir(dirname(dest), { recursive: true });
 	const part = `${dest}.part`;
-	const errors: string[] = [];
-	for (const url of urls) {
-		for (let attempt = 1; attempt <= attempts; attempt++) {
+	const errors = new Map<string, string>();
+	let open = [...urls];
+	for (let round = 1; open.length > 0 && round <= attempts; round++) {
+		const again: string[] = [];
+		let wait = 1_000 * 4 ** (round - 1);
+		for (const url of open) {
 			try {
 				await downloadOnce(url, part, expected);
 				await rename(part, dest);
 				return url;
 			} catch (error) {
 				await rm(part, { force: true });
-				const message = (error as Error).message;
-				if (error instanceof Mismatch || attempt === attempts) {
-					errors.push(`${url}: ${message}`);
-					break;
-				}
-				await sleep(1_000 * attempt);
+				errors.set(url, (error as Error).message);
+				if (error instanceof Mismatch) continue;
+				again.push(url);
+				if (error instanceof Busy) wait = Math.max(wait, error.retryAfterMs);
 			}
 		}
+		open = again;
+		if (open.length > 0 && round < attempts)
+			await sleep(Math.min(wait, MAX_WAIT_MS));
 	}
-	throw new Error(`could not fetch ${dest}:\n  ${errors.join("\n  ")}`);
+	const lines = [...errors].map(([url, message]) => `${url}: ${message}`);
+	throw new Error(`could not fetch ${dest}:\n  ${lines.join("\n  ")}`);
 }
 
 async function downloadOnce(
@@ -88,8 +108,9 @@ async function downloadOnce(
 	if (!response.ok || response.body === null) {
 		await response.body?.cancel();
 		// A server error or rate limit may pass; any other status is this URL's answer.
-		const transient = response.status >= 500 || response.status === 429;
-		throw new (transient ? Error : Mismatch)(`HTTP ${response.status}`);
+		if (response.status >= 500 || response.status === 429)
+			throw new Busy(response.status, response.headers.get("retry-after"));
+		throw new Mismatch(`HTTP ${response.status}`);
 	}
 	const hash = createHash("sha1");
 	let size = 0;
