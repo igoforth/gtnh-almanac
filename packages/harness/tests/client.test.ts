@@ -12,6 +12,7 @@ import {
 	type Platform,
 	readInstance,
 	resolveLaunch,
+	resolveLibrary,
 } from "../src/prism.ts";
 import { fetchVerified, type Runtime } from "../src/runtime.ts";
 import {
@@ -271,6 +272,35 @@ describe("the Prism instance", () => {
 	it("refuses a component it cannot find", async () => {
 		await expect(readInstance(await instance())).rejects.toThrow(
 			/no patches\/net\.minecraftforge\.json/,
+		);
+	});
+
+	it("falls back to a GitHub release asset, last, for the libraries that need one", () => {
+		const url = "http://dead.example/public/";
+		const path =
+			"com/github/GTNewHorizons/lwjgl3ify/1.5.7/lwjgl3ify-1.5.7-forgePatches.jar";
+		expect(
+			resolveLibrary(
+				{
+					name: "com.github.GTNewHorizons:lwjgl3ify:1.5.7:forgePatches",
+					url,
+				},
+				linux,
+				["https://a.example"],
+			).urls,
+		).toEqual([
+			`${url}${path}`,
+			`https://a.example/${path}`,
+			"https://github.com/GTNewHorizons/lwjgl3ify/releases/download/1.5.7/lwjgl3ify-1.5.7-forgePatches.jar",
+		]);
+		expect(
+			resolveLibrary({ name: "net.minecraft:launchwrapper:1.15" }, linux, [])
+				.urls,
+		).toEqual([
+			"https://github.com/GTNewHorizons/LegacyLauncher/releases/download/1.15/launchwrapper-1.15.jar",
+		]);
+		expect(resolveLibrary({ name: "lzma:lzma:0.0.1" }, linux, []).urls).toEqual(
+			[],
 		);
 	});
 

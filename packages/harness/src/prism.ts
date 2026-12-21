@@ -117,6 +117,25 @@ export const LIBRARY_HOSTS = [
 	"https://repo1.maven.org/maven2/",
 ] as const;
 
+/**
+ * Repositories whose GitHub release assets stand in for a library that no Maven host serves any more, by
+ * `group:artifact`. The packs 2.4.0–2.5.1 need these; the assets equal the jars in their server packs (checked
+ * 2026-12-21).
+ */
+const RELEASE_REPOSITORIES: Readonly<Record<string, string>> = {
+	"com.github.GTNewHorizons:lwjgl3ify": "GTNewHorizons/lwjgl3ify",
+	"net.minecraft:launchwrapper": "GTNewHorizons/LegacyLauncher",
+};
+
+/** The GitHub release asset of a library in `RELEASE_REPOSITORIES`, tried after every Maven host. */
+function releaseAsset(name: string, path: string): string | undefined {
+	const { group, artifact, version } = parseCoordinate(name);
+	const repository = RELEASE_REPOSITORIES[`${group}:${artifact}`];
+	if (repository === undefined) return undefined;
+	const file = path.slice(path.lastIndexOf("/") + 1);
+	return `https://github.com/${repository}/releases/download/${version}/${file}`;
+}
+
 /** `group:artifact:version[:classifier][@ext]` split into its parts. */
 export function parseCoordinate(name: string): {
 	group: string;
@@ -193,7 +212,7 @@ export function compareVersions(a: string, b: string): number {
 
 const withSlash = (url: string) => (url.endsWith("/") ? url : `${url}/`);
 
-/** Where a library comes from: its own URL first, then each fallback host. */
+/** Where a library comes from: its own URL first, then each fallback host, then a GitHub release asset. */
 export function resolveLibrary(
 	lib: PatchLibrary,
 	p: Platform,
@@ -224,6 +243,7 @@ export function resolveLibrary(
 		artifact?.url,
 		lib.url === undefined ? undefined : `${withSlash(lib.url)}${path}`,
 		...hosts.map((h) => `${withSlash(h)}${path}`),
+		releaseAsset(lib.name, path),
 	].filter((u): u is string => u !== undefined && u !== "");
 	return {
 		name: lib.name,
