@@ -47,6 +47,16 @@ export const Thresholds = z.strictObject({
 	G7: z.strictObject({
 		/** Per category of S: the smallest share of S's recipe keys still present, when the pack is unchanged. */
 		categoryKeys: ratio,
+		/**
+		 * Categories whose recipes show an example the game picks per export, so their keys cannot survive a
+		 * re-export. They are held to S's keys only when the raw input is S's.
+		 */
+		volatile: z.array(
+			z.strictObject({
+				category: z.string().min(1),
+				reason: z.string().min(1),
+			}),
+		),
 	}),
 });
 export type Thresholds = z.infer<typeof Thresholds>;

@@ -824,6 +824,30 @@ describe("G7 key stability", () => {
 		]);
 	});
 
+	it("only reports a volatile category on a re-export, and still holds it to S's keys on the same input", async () => {
+		const volatile = [{ category: "minecraft:smelting", reason: "test" }];
+		const judge = (candidate: Candidate) =>
+			gateOf(
+				runGates({
+					candidate,
+					same: asBaseline(full),
+					previous: null,
+					acknowledged: [],
+					thresholds: { ...thresholds, G7: { ...thresholds.G7, volatile } },
+				}),
+				"G7",
+			);
+		const smelting = await withSmelting(300);
+		const reexport = judge(
+			await buildCandidate(smelting, { gameKey: "game-2" }),
+		);
+		expect(reexport.status).toBe("pass");
+		expect(reexport.details).toEqual([
+			"minecraft:smelting: 100 keys lost, 0 added; volatile, not judged",
+		]);
+		expect(judge(await buildCandidate(smelting)).status).toBe("fail");
+	});
+
 	it("reports added keys and never fails them", async () => {
 		const fewer = await buildCandidate(await withSmelting(396));
 		const result = gateOf(

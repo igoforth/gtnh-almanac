@@ -9,6 +9,7 @@ import {
 	itemKey,
 	type Json,
 	type KeySlot,
+	NBT_IDENTITY_ITEMS,
 	NBT_IDENTITY_REGISTRIES,
 	type NbtCompound,
 	type raw,
@@ -369,9 +370,17 @@ export class Model {
 		return ores?.length === 1 ? (ores[0] ?? null) : null;
 	}
 
-	/** Whether a stack's NBT is identity: NEI lists the stack as its own entry, or its registry is on the allowlist. */
-	private nbtIsIdentity(registry: string, stack: string): boolean {
-		return this.neiStacks.has(stack) || NBT_IDENTITY_REGISTRIES.has(registry);
+	/** Whether a stack's NBT is identity: NEI lists the stack as its own entry, or the allowlist has its registry or item. */
+	private nbtIsIdentity(
+		registry: string,
+		item: string,
+		stack: string,
+	): boolean {
+		return (
+			this.neiStacks.has(stack) ||
+			NBT_IDENTITY_REGISTRIES.has(registry) ||
+			NBT_IDENTITY_ITEMS.has(item)
+		);
 	}
 
 	/**
@@ -396,7 +405,7 @@ export class Model {
 		if (nbt === null)
 			return { kind: "item", key: item, amount: s.n, nbt: null };
 		const key = stackKey(item, nbt);
-		if (this.nbtIsIdentity(s.r, key)) {
+		if (this.nbtIsIdentity(s.r, item, key)) {
 			this.stack(key, item, nbt);
 			return { kind: "stack", key, amount: s.n, nbt: null };
 		}
@@ -427,7 +436,7 @@ export class Model {
 		if (data === null || meta === WILDCARD_META)
 			return { ref: subjectRef("item", item), nbt: data, known };
 		const key = stackKey(item, data);
-		if (!this.nbtIsIdentity(registry, key))
+		if (!this.nbtIsIdentity(registry, item, key))
 			return { ref: subjectRef("item", item), nbt: data, known };
 		this.stack(key, item, data);
 		return { ref: subjectRef("stack", key), nbt: null, known };
@@ -443,7 +452,7 @@ export class Model {
 		const nbt = nbtOf(s);
 		if (nbt === null) return { kind: "item", key: item };
 		const key = stackKey(item, nbt);
-		return this.nbtIsIdentity(s.r, key) ? { kind: "stack", key } : null;
+		return this.nbtIsIdentity(s.r, item, key) ? { kind: "stack", key } : null;
 	}
 
 	/**
@@ -497,7 +506,7 @@ export class Model {
 		const nbt = m.m === WILDCARD_META ? null : nbtOf(m);
 		if (nbt !== null) {
 			const key = stackKey(item, nbt);
-			if (this.nbtIsIdentity(m.r, key)) {
+			if (this.nbtIsIdentity(m.r, item, key)) {
 				return {
 					kind: "stack",
 					key,

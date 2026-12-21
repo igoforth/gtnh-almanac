@@ -47,6 +47,11 @@ export const NBT_IDENTITY_REGISTRIES: ReadonlySet<string> = new Set(
 	nbtIdentity.registries,
 );
 
+/** Item keys (`<registry>@<meta>`) with the same rule, where only one meta of a registry needs it. */
+export const NBT_IDENTITY_ITEMS: ReadonlySet<string> = new Set(
+	nbtIdentity.items,
+);
+
 /**
  * Item registries that stand for a fluid by its runtime id: NEI's fluid display and GT's (the latter's name
  * inferred from GT5U's `GT_Generic_Item` naming). The exporter resolves them to fluid names (DESIGN §6.2); the

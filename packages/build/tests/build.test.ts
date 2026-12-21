@@ -294,6 +294,78 @@ describe("the fixture build", () => {
 		rotated.close();
 	});
 
+	it("stores one key for a bee and for a loot disk, however an export shows them", async () => {
+		const stack = (r: string, m: number, nbt?: object) => ({
+			i: { r, m, n: 1, ...(nbt === undefined ? {} : { nbt }) },
+		});
+		const disk = { "oc:lootFactory": { str: "OpenComputers:openos" } };
+		const comb = stack("Forestry:beeCombs", 0);
+		const honey = stack("Forestry:honeyDrop", 0);
+		const bee = "net.bdew.neiaddons.forestry.bees.BeeProduceHandler";
+		const keysOf = async (combIsResult: boolean, diskListed: boolean) => {
+			const rawDir = await copyFixture((file, lines) => {
+				if (file === "client/nei-pages.jsonl") {
+					const page = {
+						index: 10,
+						handlerClass: bee,
+						name: "Bee Products",
+						grid: false,
+						read: "all",
+						truncated: false,
+						recipes: 2,
+						machines: [],
+					};
+					return [...lines, JSON.stringify(page)];
+				}
+				if (file === "client/nei-recipes.jsonl")
+					return [
+						...lines,
+						JSON.stringify({
+							page: 10,
+							in: [stack("Forestry:beeQueenGE", 0)],
+							out: [combIsResult ? comb : honey],
+							other: [combIsResult ? honey : comb],
+						}),
+						JSON.stringify({
+							page: 10,
+							in: [stack("minecraft:stick", 0)],
+							out: [stack("OpenComputers:item", 4, disk)],
+							other: [],
+						}),
+					];
+				if (file === "client/nei-items.jsonl" && diskListed)
+					return [
+						...lines,
+						JSON.stringify({
+							index: 999,
+							stack: { r: "OpenComputers:item", m: 4, n: 1, nbt: disk },
+							maxStack: 1,
+							block: false,
+							mod: "OpenComputers",
+						}),
+					];
+				return lines;
+			});
+			const outDir = await tempDir("bees");
+			await buildRelease({ rawDir, outDir, dataset: { channel: "stable" } });
+			const built = new DatabaseSync(join(outDir, "data.sqlite"), {
+				readOnly: true,
+			});
+			const rows = built
+				.prepare(
+					"SELECT s.recipe, s.side, s.kind FROM slot_view s JOIN recipes r ON r.key = s.recipe JOIN subjects c ON c.id = r.category WHERE c.key = ? ORDER BY 1, 2, 3",
+				)
+				.all(`nei:${bee}`)
+				.map((r) => ({ ...r }));
+			built.close();
+			return rows;
+		};
+		const first = await keysOf(true, true);
+		expect(first.map((r) => r.side)).not.toContain("other");
+		expect(first).toHaveLength(5);
+		expect(await keysOf(false, false)).toEqual(first);
+	});
+
 	it("keeps NEI grid positions and numbers the rest from 9", () => {
 		const [station] = recipesIn(
 			"nei:craftingstation/tconstruct.plugins.nei.CraftingStationHandler",

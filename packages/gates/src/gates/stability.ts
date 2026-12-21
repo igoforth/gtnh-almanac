@@ -30,7 +30,7 @@ export function stabilitySkip(
  * G7 key stability against S (DESIGN §14), for a re-export of the same pack under the same schema. Per
  * category of S, at least `G7.categoryKeys` of S's recipe keys are still present, or all of them when
  * `gameKey` and `staticKey` also equal S's (the same raw input, built again). Added keys are reported and
- * never fail. Recipe keys only: table hashes are not compared (DESIGN Q17).
+ * never fail. A `G7.volatile` category is only reported on a re-export. Recipe keys only: table hashes are not compared (DESIGN Q17).
  *
  * Subject: the category key, for example `gt:gt.recipe.centrifuge`.
  */
@@ -44,6 +44,10 @@ export function keyStability(
 		candidate.runKeys.gameKey === same.runKeys.gameKey &&
 		candidate.runKeys.staticKey === same.runKeys.staticKey;
 	const needed = sameInput ? 1 : thresholds.categoryKeys;
+
+	const volatile = new Set(
+		sameInput ? [] : thresholds.volatile.map((v) => v.category),
+	);
 
 	const before = byCategory(same.keys.recipes);
 	const after = byCategory(candidate.keys.recipes);
@@ -63,7 +67,11 @@ export function keyStability(
 		).length;
 		lostTotal += lost;
 		addedTotal += added;
-		if (keys.length > 0 && kept < needed * keys.length)
+		if (volatile.has(category) && (lost > 0 || added > 0))
+			findings.note(
+				`${category}: ${lost} keys lost, ${added} added; volatile, not judged`,
+			);
+		else if (keys.length > 0 && kept < needed * keys.length)
 			findings.fail(
 				category,
 				`${kept} of S's ${keys.length} keys present (${percent(kept / keys.length)}), ${lost} lost, ${added} added; at least ${percent(needed)} needed`,

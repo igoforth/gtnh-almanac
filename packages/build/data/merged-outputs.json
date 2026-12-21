@@ -1,0 +1,8 @@
+{
+  "pages": [
+    {
+      "handlerClass": "net.bdew.neiaddons.forestry.bees.BeeProduceHandler",
+      "reason": "NEI draws one of the bee's products as the result and the others beside it, and which one it is changes from one export to the next: 35 of 454 recipes between two exports of 2.9.3, with the same products every time (checked 2026-12-21)"
+    }
+  ]
+}

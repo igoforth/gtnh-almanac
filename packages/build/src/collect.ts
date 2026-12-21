@@ -12,6 +12,7 @@ import {
 } from "@gtnh-almanac/schema";
 import { z } from "zod";
 import aliasData from "../data/category-aliases.json" with { type: "json" };
+import mergedData from "../data/merged-outputs.json" with { type: "json" };
 import rotatingData from "../data/rotating-examples.json" with { type: "json" };
 import unorderedData from "../data/unordered-outputs.json" with {
 	type: "json",
@@ -101,6 +102,24 @@ const ROTATING_EXAMPLES = new Map(
 			p.handlerClass,
 			new Set(p.slots.map((s) => `${s.side}/${s.index}`)),
 		]),
+);
+
+/**
+ * NEI pages, by handler class, that split a recipe's products between `out` and `other` differently from one
+ * export to the next. Their `other` slots are stored as outputs (DESIGN §6.4).
+ */
+const MERGED_OUTPUTS = new Set(
+	z
+		.strictObject({
+			pages: z.array(
+				z.strictObject({
+					handlerClass: z.string().min(1),
+					reason: z.string().min(1),
+				}),
+			),
+		})
+		.parse(mergedData)
+		.pages.map((p) => p.handlerClass),
 );
 
 /** The canonical GT map id for a native spelling in `release` (DESIGN §6.3). */
@@ -578,6 +597,9 @@ export async function collect(rawDir: string): Promise<Collected> {
 			return slots === undefined ? [] : [[p.index, slots] as const];
 		}),
 	);
+	const merged = new Set(
+		own.filter((p) => MERGED_OUTPUTS.has(p.handlerClass)).map((p) => p.index),
+	);
 	let rotatingSlots = 0;
 	let orphanRecipes = 0;
 	for (const recipe of await read(client, "nei-recipes")) {
@@ -596,6 +618,8 @@ export async function collect(rawDir: string): Promise<Collected> {
 				other: kept("other", r.other),
 			};
 		}
+		if (merged.has(r.page))
+			r = { ...r, out: [...r.out, ...r.other], other: [] };
 		const category = pageCategory.get(r.page);
 		if (category === undefined) {
 			const family = crossCheckPage.get(r.page);

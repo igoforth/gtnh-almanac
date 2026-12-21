@@ -27,6 +27,40 @@
     "itemsChange": 0.1
   },
   "G7": {
-    "categoryKeys": 0.995
+    "categoryKeys": 0.995,
+    "volatile": [
+      {
+        "category": "nei:buildcraft.compat.nei.RecipeHandlerIntegrationTable",
+        "reason": "draws one of the possible gates as the result (2.9.1-2.9.3, checked 2026-12-21)"
+      },
+      {
+        "category": "nei:crafting/com.rwtema.extrautils.nei.FMPMicroBlocksHandler",
+        "reason": "draws each microblock recipe in a material picked per export (2.9.1-2.9.3, checked 2026-12-21)"
+      },
+      {
+        "category": "nei:crafting/com.rwtema.extrautils.nei.MicroBlocksHandler",
+        "reason": "draws its microblock recipe in a material picked per export (2.9.1-2.9.3, checked 2026-12-21)"
+      },
+      {
+        "category": "nei:crafting/ganymedes01.etfuturum.compat.nei.BannerPatternHandler",
+        "reason": "draws the banner and pattern in colours picked per export (2.9.1-2.9.3, checked 2026-12-21)"
+      },
+      {
+        "category": "nei:forestry.centrifuge/forestry.factory.recipes.nei.NEIHandlerCentrifuge",
+        "reason": "one recipe draws a random choice of shards (2.9.1-2.9.3, checked 2026-12-21)"
+      },
+      {
+        "category": "nei:mobsinfo.mobhandler/com.kuba6000.mobsinfo.nei.MobHandler",
+        "reason": "a few mobs show drop amounts that vary per export (2.9.3, checked 2026-12-21)"
+      },
+      {
+        "category": "nei:mobsinfo.villagertradeshandler/com.kuba6000.mobsinfo.nei.VillagerTradesHandler",
+        "reason": "one villager shows trade amounts that vary per export (2.9.1-2.9.3, checked 2026-12-21)"
+      },
+      {
+        "category": "nei:tconstruct.plugins.nei.RecipeHandlerToolMaterials",
+        "reason": "draws one example item for each tool material, picked per export (2.9.1-2.9.3, checked 2026-12-21)"
+      }
+    ]
   }
 }
