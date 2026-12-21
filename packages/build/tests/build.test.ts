@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { APPLICATION_ID, raw, SCHEMA_VERSION } from "@gtnh-almanac/schema";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type BuildReport, buildRelease } from "../src/build.ts";
+import { canonicalMapId } from "../src/collect.ts";
 import { SOURCES } from "../src/sources.ts";
 import { FIXTURE_RAW, tempDir } from "./helpers.ts";
 
@@ -368,6 +369,26 @@ describe("the source table", () => {
 				...Object.keys(raw.RAW_COLLECTORS),
 				...Object.keys(raw.RAW_STATIC_COLLECTORS),
 			].sort(),
+		);
+	});
+});
+
+describe("category aliases", () => {
+	it("maps pre-2.9.0 GT++ recipe maps to their canonical 2.9.0+ ids", () => {
+		expect(canonicalMapId("gtpp.recipe.alloyblastsmelter", "2.8.4")).toBe(
+			"gt.recipe.alloyblastsmelter",
+		);
+		expect(canonicalMapId("gtpp.recipe.alloyblastsmelter", "2.9.0")).toBe(
+			"gtpp.recipe.alloyblastsmelter",
+		);
+		expect(canonicalMapId("gtpp.recipe.thermalgeneratorfuel", "2.8.4")).toBe(
+			"gt.recipe.thermalboiler",
+		);
+		expect(canonicalMapId("gtpp.recipe.spargetower", "2.7.4")).toBe(
+			"gt.recipe.lftr.sparging",
+		);
+		expect(canonicalMapId("gtpp.recipe.lftr.sparging", "2.8.4")).toBe(
+			"gt.recipe.lftr.sparging",
 		);
 	});
 });

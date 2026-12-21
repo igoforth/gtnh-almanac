@@ -97,8 +97,8 @@ async function syncIssues(
 	const title = (release: string) => `export failure: ${release}`;
 	for (const [release, body] of failing) {
 		const existing = open.find((i) => i.title === title(release));
-		if (existing === undefined)
-			await gh([
+		if (existing === undefined) {
+			const createArgs = [
 				"issue",
 				"create",
 				"--title",
@@ -107,9 +107,26 @@ async function syncIssues(
 				"export-failure",
 				"--body",
 				body,
-			]);
-		else
+			];
+			try {
+				await gh(createArgs);
+			} catch (error) {
+				if (!String(error).includes("export-failure")) throw error;
+				await gh([
+					"label",
+					"create",
+					"export-failure",
+					"--color",
+					"B60205",
+					"--description",
+					"Automated export gate failure",
+					"--force",
+				]);
+				await gh(createArgs);
+			}
+		} else {
 			await gh(["issue", "comment", String(existing.number), "--body", body]);
+		}
 	}
 	for (const release of passing) {
 		const existing = open.find((i) => i.title === title(release));

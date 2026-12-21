@@ -1,3 +1,154 @@
 {
-  "aliases": []
+  "aliases": [
+    {
+      "from": "gtpp.recipe.RTGgenerators",
+      "to": "gt.recipe.RTGgenerators",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.alloyblastsmelter",
+      "to": "gt.recipe.alloyblastsmelter",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.chemicaldehydrator",
+      "to": "gt.recipe.chemicaldehydrator",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.cokeoven",
+      "to": "gt.recipe.cokeoven",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.coldtrap",
+      "to": "gt.recipe.coldtrap",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.cyclotron",
+      "to": "gt.recipe.cyclotron",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.fishpond",
+      "to": "gt.recipe.fishpond",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.fissionfuel",
+      "to": "gt.recipe.fissionfuel",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.flotationcell",
+      "to": "gt.recipe.flotationcell",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.fluidchemicaleactor",
+      "to": "gt.recipe.fluidchemicaleactor",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.lftr",
+      "to": "gt.recipe.lftr",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.lftr.sparging",
+      "to": "gt.recipe.lftr.sparging",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.matterfab2",
+      "to": "gt.recipe.matterfab2",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.moleculartransformer",
+      "to": "gt.recipe.moleculartransformer",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.multicentrifuge",
+      "to": "gt.recipe.multicentrifuge",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.multidehydrator",
+      "to": "gt.recipe.multidehydrator",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.multielectro",
+      "to": "gt.recipe.multielectro",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.multimixer",
+      "to": "gt.recipe.multimixer",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.nuclearsaltprocessingplant",
+      "to": "gt.recipe.nuclearsaltprocessingplant",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.oremill",
+      "to": "gt.recipe.oremill",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.quantumforcesmelter",
+      "to": "gt.recipe.quantumforcesmelter",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.reactorprocessingunit",
+      "to": "gt.recipe.reactorprocessingunit",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.rocketenginefuel",
+      "to": "gt.recipe.rocketenginefuel",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.semifluidgeneratorfuels",
+      "to": "gt.recipe.semifluidgeneratorfuels",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.simplewasher",
+      "to": "gt.recipe.simplewasher",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.solartower",
+      "to": "gt.recipe.solartower",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.spargetower",
+      "to": "gt.recipe.lftr.sparging",
+      "before": "2.8.0"
+    },
+    {
+      "from": "gtpp.recipe.thermalgeneratorfuel",
+      "to": "gt.recipe.thermalboiler",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.treefarm",
+      "to": "gt.recipe.treefarm",
+      "before": "2.9.0"
+    },
+    {
+      "from": "gtpp.recipe.vacfurnace",
+      "to": "gt.recipe.vacfurnace",
+      "before": "2.9.0"
+    }
+  ]
 }

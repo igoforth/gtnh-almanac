@@ -29,6 +29,7 @@ public final class FluidDisplays {
     static {
         KNOWN.put("codechicken.nei.item.ItemFluidDisplay", "NotEnoughItems");
         KNOWN.put("gregtech.common.items.ItemFluidDisplay", "gregtech");
+        KNOWN.put("gregtech.common.items.GT_FluidDisplayItem", "gregtech");
     }
 
     private FluidDisplays() {}

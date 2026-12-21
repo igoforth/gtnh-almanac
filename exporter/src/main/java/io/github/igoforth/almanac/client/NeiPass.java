@@ -50,7 +50,9 @@ final class NeiPass {
     private static final double DEFAULT_PAGE_SECONDS = 480;
     private static final int PAGE_ERRORS = 200;
     private static final String GT_HANDLER = "gregtech.nei.GTNEIDefaultHandler";
+    private static final String GT_LEGACY_HANDLER = "gregtech.nei.GT_NEI_DefaultHandler";
     private static final String GT_POSITIONED = "gregtech.nei.GTNEIDefaultHandler$FixedPositionedStack";
+    private static final String GT_LEGACY_POSITIONED = "gregtech.nei.GT_NEI_DefaultHandler$FixedPositionedStack";
 
     private List<Json.Obj> pages;
     final Skips skippedRecipes = new Skips("recipe");
@@ -198,13 +200,32 @@ final class NeiPass {
         }
     }
 
-    /** For a GregTech page, the recipe map its category belongs to ({@code RecipeMap.unlocalizedName}). */
+    private static boolean isGtHandler(Class<?> type) {
+        return Reflect.isA(type, GT_HANDLER) || Reflect.isA(type, GT_LEGACY_HANDLER);
+    }
+
+    private static boolean isGtPositioned(PositionedStack ps) {
+        String name = ps.getClass().getName();
+        return name.equals(GT_POSITIONED) || name.equals(GT_LEGACY_POSITIONED);
+    }
+
+    /**
+     * For a GregTech page, the recipe map its category belongs to ({@code RecipeMap.unlocalizedName} in 2.5.0+, or
+     * {@code RecipeMapHandler.mRecipeMap.mUnlocalizedName} in 2.4.0–2.4.1).
+     */
     private static String gtMap(ICraftingHandler h) {
-        if (!Reflect.isA(h.getClass(), GT_HANDLER)) return null;
+        if (!isGtHandler(h.getClass())) return null;
         try {
-            Object category = Reflect.get(Reflect.field(h.getClass(), "recipeCategory"), h);
-            Object map = Reflect.get(Reflect.field(category.getClass(), "recipeMap"), category);
-            Object name = Reflect.get(Reflect.field(map.getClass(), "unlocalizedName"), map);
+            Object map = null;
+            try {
+                Object category = Reflect.get(Reflect.field(h.getClass(), "recipeCategory"), h);
+                if (category != null) map = Reflect.get(Reflect.field(category.getClass(), "recipeMap"), category);
+            } catch (IllegalStateException olderGt) {
+                // 2.4.0–2.4.1 has no recipeCategory; read recipeMap or mRecipeMap directly below
+            }
+            if (map == null) map = Reflect.get(Reflect.field(h.getClass(), "recipeMap", "mRecipeMap"), h);
+            if (map == null) return null;
+            Object name = Reflect.get(Reflect.field(map.getClass(), "unlocalizedName", "mUnlocalizedName"), map);
             return name instanceof String && !((String) name).isEmpty() ? (String) name : null;
         } catch (Throwable t) {
             Run.LOG.warn("almanac: cannot read the recipe map of GT page {}", h.getClass().getName(), t);
@@ -322,7 +343,7 @@ final class NeiPass {
         List<PositionedStack> results;
         try {
             results = h.getResultStacks(i);
-        } catch (AbstractMethodError old) {
+        } catch (LinkageError old) {
             PositionedStack result = h.getResultStack(i);
             results = new ArrayList<PositionedStack>();
             if (result != null) results.add(result);
@@ -409,26 +430,43 @@ final class NeiPass {
         }
         if (Boolean.TRUE.equals(gregTechBoolean(ps, "isNotConsumed"))) Forms.kept(slot);
         // GregTech's chance in 1/10000: to be used up for an input, to appear for an output; 10000 is always.
+        // In 2.9.0+ the field is `chance` (10000 = always, 0 = 0%). In 2.4.0–2.8.4 the field is `mChance` and
+        // non-chance slots (including all inputs) carry 0, so only `0 < mChance < 10000` (`isChanceBased()`) is a
+        // real chance.
         Integer chance = gregTechInt(ps, "chance");
-        if (chance != null) Forms.chance(slot, chance.intValue());
+        if (chance != null) {
+            Forms.chance(slot, chance.intValue());
+        } else {
+            Integer legacyChance = gregTechInt(ps, "mChance");
+            if (legacyChance != null && legacyChance.intValue() > 0 && legacyChance.intValue() < Forms.ALWAYS) {
+                Forms.chance(slot, legacyChance.intValue());
+            }
+        }
         return slot;
     }
 
+    /**
+     * Whether a stack from {@code getOtherStacks} is a GregTech recipe output. In 2.9.0+, {@code FixedPositionedStack}
+     * exposes {@code isInput()}; in 2.4.0–2.8.4 it does not, and {@code CachedDefaultRecipe.getOtherStacks()} returns
+     * {@code mOutputs} directly, so every {@code FixedPositionedStack} there is an output.
+     */
     private static boolean isGregTechOutput(PositionedStack ps) {
-        return Boolean.FALSE.equals(gregTechBoolean(ps, "isInput"));
+        if (!isGtPositioned(ps)) return false;
+        Boolean input = gregTechBoolean(ps, "isInput");
+        return input == null || !input.booleanValue();
     }
 
-    private static Integer gregTechInt(PositionedStack ps, String field) {
-        if (!ps.getClass().getName().equals(GT_POSITIONED)) return null;
+    private static Integer gregTechInt(PositionedStack ps, String... fields) {
+        if (!isGtPositioned(ps)) return null;
         try {
-            return Integer.valueOf(Reflect.getInt(Reflect.field(ps.getClass(), field), ps));
+            return Integer.valueOf(Reflect.getInt(Reflect.field(ps.getClass(), fields), ps));
         } catch (Throwable t) {
             return null;
         }
     }
 
     private static Boolean gregTechBoolean(PositionedStack ps, String method) {
-        if (!ps.getClass().getName().equals(GT_POSITIONED)) return null;
+        if (!isGtPositioned(ps)) return null;
         try {
             return (Boolean) Reflect.method(ps.getClass(), new Class<?>[0], method).invoke(ps);
         } catch (Throwable t) {
@@ -438,7 +476,7 @@ final class NeiPass {
 
     /** eut, ticks, special and fake from the {@code GTRecipe} behind a GregTech page's cached recipe. */
     private static void gregTech(IRecipeHandler h, int i, Json.Obj record) {
-        if (!(h instanceof TemplateRecipeHandler) || !Reflect.isA(h.getClass(), GT_HANDLER)) return;
+        if (!(h instanceof TemplateRecipeHandler) || !isGtHandler(h.getClass())) return;
         try {
             Object cached = ((TemplateRecipeHandler) h).arecipes.get(i);
             Field recipeField = Reflect.field(cached.getClass(), "mRecipe");

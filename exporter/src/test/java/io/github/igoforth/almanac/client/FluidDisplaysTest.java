@@ -18,9 +18,13 @@ class FluidDisplaysTest {
     @Test
     void knowsNeisAndGregTechsDisplayItems() {
         assertEquals(
-            Arrays.asList("codechicken.nei.item.ItemFluidDisplay", "gregtech.common.items.ItemFluidDisplay"),
+            Arrays.asList(
+                "codechicken.nei.item.ItemFluidDisplay",
+                "gregtech.common.items.ItemFluidDisplay",
+                "gregtech.common.items.GT_FluidDisplayItem"),
             new ArrayList<String>(FluidDisplays.KNOWN.keySet()));
         assertEquals("NotEnoughItems", FluidDisplays.KNOWN.get("codechicken.nei.item.ItemFluidDisplay"));
+        assertEquals("gregtech", FluidDisplays.KNOWN.get("gregtech.common.items.GT_FluidDisplayItem"));
     }
 
     @Test

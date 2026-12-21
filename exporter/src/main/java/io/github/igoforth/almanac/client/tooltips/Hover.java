@@ -46,12 +46,15 @@ final class Hover implements IContainerObjectHandler {
     private boolean registered;
     private ItemStack stack;
 
-    // lwjgl3ify: the key state is a buffer SDL hands over, behind a public field, indexed by SDL scancode.
+    // lwjgl3ify 3.x (SDL): key state is a buffer SDL hands over, behind a public field, indexed by SDL scancode.
     private Field sdlKeys;
     private Method sdlScancode;
     private Object sdlBefore;
     private boolean sdlSwapped;
     private ByteBuffer pretend;
+    // lwjgl3ify 1.x/2.x (GLFW on X11): Keyboard.isKeyDown calls GLFW.glfwGetKey directly, so we deliver synthetic
+    // X11 KeyPress/KeyRelease events to the GLFW window and poll GLFW so window->keys[] updates in place.
+    private GlfwX11Keys glfwKeys;
     // LWJGL 2: a buffer of its own, indexed by LWJGL key code, whose contents are swapped.
     private ByteBuffer lwjglKeys;
     private byte[] lwjglBefore;
@@ -70,17 +73,20 @@ final class Hover implements IContainerObjectHandler {
             Class<?> keyboard = Class.forName("org.lwjglx.input.Keyboard");
             sdlKeys = keyboard.getField("sdlKeyPressedArray");
             sdlScancode = Class.forName("org.lwjglx.input.KeyCodes").getMethod("lwjglToSdlScancode", int.class);
-        } catch (Throwable notLwjgl3ify) {
-            Capture.rethrowFatal(notLwjgl3ify);
+        } catch (Throwable notSdl) {
+            Capture.rethrowFatal(notSdl);
             sdlKeys = null;
             sdlScancode = null;
-            try {
-                lwjglKeys = (ByteBuffer) Reflect.get(
-                    Reflect.field(Class.forName("org.lwjgl.input.Keyboard"), "keyDownBuffer"), null);
-            } catch (Throwable t) {
-                Capture.rethrowFatal(t);
-                noKeys = "neither lwjgl3ify's Keyboard.sdlKeyPressedArray nor LWJGL 2's Keyboard.keyDownBuffer is there ("
-                    + t + ")";
+            glfwKeys = GlfwX11Keys.probe();
+            if (glfwKeys == null) {
+                try {
+                    lwjglKeys = (ByteBuffer) Reflect.get(
+                        Reflect.field(Class.forName("org.lwjgl.input.Keyboard"), "keyDownBuffer"), null);
+                } catch (Throwable t) {
+                    Capture.rethrowFatal(t);
+                    noKeys = "neither lwjgl3ify's Keyboard.sdlKeyPressedArray, GLFW/X11 nor LWJGL 2's "
+                        + "Keyboard.keyDownBuffer is there (" + t + ")";
+                }
             }
         }
         String[] names = { "x", "y", "latestX", "latestY" };
@@ -233,6 +239,10 @@ final class Hover implements IContainerObjectHandler {
                 sdlKeys.set(null, pretend);
                 return true;
             }
+            if (glfwKeys != null) {
+                glfwKeys.hold(held);
+                return true;
+            }
             if (lwjglKeys != null) {
                 if (lwjglBefore == null) {
                     lwjglBefore = new byte[lwjglKeys.capacity()];
@@ -261,6 +271,9 @@ final class Hover implements IContainerObjectHandler {
                 sdlKeys.set(null, sdlBefore);
                 sdlSwapped = false;
                 sdlBefore = null;
+            }
+            if (glfwKeys != null) {
+                glfwKeys.releaseAll();
             }
             if (lwjglBefore != null) {
                 for (int i = 0; i < lwjglBefore.length; i++) lwjglKeys.put(i, lwjglBefore[i]);
@@ -320,5 +333,137 @@ final class Hover implements IContainerObjectHandler {
     @Override
     public boolean shouldShowTooltip(GuiContainer gui) {
         return true;
+    }
+
+    /**
+     * Synthetic key holds for lwjgl3ify 1.x/2.x (GTNH 2.4.0–2.8.4), where {@code org.lwjglx.input.Keyboard.isKeyDown}
+     * calls {@code GLFW.glfwGetKey} directly with no Java key-state buffer. Sends X11 {@code KeyPress}/{@code
+     * KeyRelease} events to GLFW's X11 window through LWJGL 3's {@code X11.XSendEvent} and polls GLFW until
+     * {@code glfwGetKey} reflects the requested state.
+     */
+    private static final class GlfwX11Keys {
+
+        private final Method displayWindow;
+        private final Method lwjglToGlfw;
+        private final Method glfwGetKeyScancode;
+        private final Method glfwGetKey;
+        private final Method glfwPollEvents;
+        private final Method getX11Display;
+        private final Method getX11Window;
+        private final Method xSendEvent;
+        private final Method xEventXkey;
+        private final Method xkeyType;
+        private final Method xkeyDisplay;
+        private final Method xkeyWindow;
+        private final Method xkeyKeycode;
+        private final Method xkeySameScreen;
+        private final int keyPress;
+        private final int keyRelease;
+        private final long keyPressMask;
+        private final long keyReleaseMask;
+        private final int glfwPress;
+        private final Object xEvent;
+        private final java.util.Set<Integer> held = new java.util.LinkedHashSet<Integer>();
+
+        private GlfwX11Keys() throws Exception {
+            displayWindow = Class.forName("org.lwjglx.opengl.Display").getMethod("getWindow");
+            lwjglToGlfw = Class.forName("org.lwjglx.input.KeyCodes").getMethod("lwjglToGlfw", int.class);
+            Class<?> glfw = Class.forName("org.lwjgl.glfw.GLFW");
+            glfwGetKeyScancode = glfw.getMethod("glfwGetKeyScancode", int.class);
+            glfwGetKey = glfw.getMethod("glfwGetKey", long.class, int.class);
+            glfwPollEvents = glfw.getMethod("glfwPollEvents");
+            glfwPress = glfw.getField("GLFW_PRESS").getInt(null);
+            Class<?> nativeX11 = Class.forName("org.lwjgl.glfw.GLFWNativeX11");
+            getX11Display = nativeX11.getMethod("glfwGetX11Display");
+            getX11Window = nativeX11.getMethod("glfwGetX11Window", long.class);
+            Class<?> x11 = Class.forName("org.lwjgl.system.linux.X11");
+            Class<?> xEventClass = Class.forName("org.lwjgl.system.linux.XEvent");
+            Class<?> xKeyEventClass = Class.forName("org.lwjgl.system.linux.XKeyEvent");
+            xSendEvent = x11.getMethod("XSendEvent", long.class, long.class, boolean.class, long.class, xEventClass);
+            keyPress = x11.getField("KeyPress").getInt(null);
+            keyRelease = x11.getField("KeyRelease").getInt(null);
+            keyPressMask = x11.getField("KeyPressMask").getInt(null);
+            keyReleaseMask = x11.getField("KeyReleaseMask").getInt(null);
+            int sizeOf = xEventClass.getField("SIZEOF").getInt(null);
+            xEvent = xEventClass.getConstructor(ByteBuffer.class).newInstance(ByteBuffer.allocateDirect(sizeOf));
+            xEventXkey = xEventClass.getMethod("xkey");
+            xkeyType = xKeyEventClass.getMethod("type", int.class);
+            xkeyDisplay = xKeyEventClass.getMethod("display", long.class);
+            xkeyWindow = xKeyEventClass.getMethod("window", long.class);
+            xkeyKeycode = xKeyEventClass.getMethod("keycode", int.class);
+            xkeySameScreen = xKeyEventClass.getMethod("same_screen", boolean.class);
+        }
+
+        static GlfwX11Keys probe() {
+            try {
+                return new GlfwX11Keys();
+            } catch (Throwable absent) {
+                Capture.rethrowFatal(absent);
+                return null;
+            }
+        }
+
+        void hold(int... keys) throws Exception {
+            java.util.Set<Integer> want = new java.util.LinkedHashSet<Integer>();
+            for (int k : keys) want.add(Integer.valueOf(k));
+            if (want.equals(held)) return;
+            long glfwWin = ((Long) displayWindow.invoke(null)).longValue();
+            if (glfwWin == 0L) throw new IllegalStateException("GLFW window handle is 0");
+            long xDisplay = ((Long) getX11Display.invoke(null)).longValue();
+            long xWindow = ((Long) getX11Window.invoke(null, Long.valueOf(glfwWin))).longValue();
+            if (xDisplay == 0L || xWindow == 0L) throw new IllegalStateException("no X11 display or window");
+            java.util.List<int[]> expected = new java.util.ArrayList<int[]>();
+            for (Integer k : new java.util.ArrayList<Integer>(held)) {
+                if (!want.contains(k)) {
+                    int gk = send(xDisplay, xWindow, k.intValue(), false);
+                    if (gk >= 0) expected.add(new int[] { gk, 0 });
+                    held.remove(k);
+                }
+            }
+            for (Integer k : want) {
+                if (!held.contains(k)) {
+                    int gk = send(xDisplay, xWindow, k.intValue(), true);
+                    if (gk >= 0) expected.add(new int[] { gk, 1 });
+                    held.add(k);
+                }
+            }
+            if (expected.isEmpty()) return;
+            // Poll GLFW until the X server echoes every sent event back onto the display socket.
+            long deadline = System.nanoTime() + 50_000_000L;
+            while (true) {
+                glfwPollEvents.invoke(null);
+                boolean matched = true;
+                for (int[] e : expected) {
+                    boolean down = ((Integer) glfwGetKey.invoke(null, Long.valueOf(glfwWin), Integer.valueOf(e[0])))
+                        .intValue() == glfwPress;
+                    if (down != (e[1] == 1)) {
+                        matched = false;
+                        break;
+                    }
+                }
+                if (matched || System.nanoTime() > deadline) break;
+                Thread.yield();
+            }
+        }
+
+        void releaseAll() throws Exception {
+            if (!held.isEmpty()) hold();
+        }
+
+        private int send(long xDisplay, long xWindow, int lwjglKey, boolean press) throws Exception {
+            int glfwKey = ((Integer) lwjglToGlfw.invoke(null, Integer.valueOf(lwjglKey))).intValue();
+            if (glfwKey < 0) return -1;
+            int scancode = ((Integer) glfwGetKeyScancode.invoke(null, Integer.valueOf(glfwKey))).intValue();
+            if (scancode <= 0) return -1;
+            Object xkey = xEventXkey.invoke(xEvent);
+            xkeyType.invoke(xkey, Integer.valueOf(press ? keyPress : keyRelease));
+            xkeyDisplay.invoke(xkey, Long.valueOf(xDisplay));
+            xkeyWindow.invoke(xkey, Long.valueOf(xWindow));
+            xkeyKeycode.invoke(xkey, Integer.valueOf(scancode));
+            xkeySameScreen.invoke(xkey, Boolean.TRUE);
+            xSendEvent.invoke(null, Long.valueOf(xDisplay), Long.valueOf(xWindow), Boolean.FALSE,
+                Long.valueOf(press ? keyPressMask : keyReleaseMask), xEvent);
+            return glfwKey;
+        }
     }
 }

@@ -52,7 +52,7 @@ public final class Structures implements Collector {
 
     @Override
     public boolean present() {
-        return loadable(Construction.API) && loadable(Construction.WORLD) && loadable(Construction.HANDLER);
+        return loadable(Construction.API) && loadable(Construction.WORLD) && Construction.handlerClass() != null;
     }
 
     @Override
@@ -67,13 +67,16 @@ public final class Structures implements Collector {
         double limit = configured >= 0 ? configured : DEFAULT_LIMIT_SECONDS;
         long deadline = start + (long) (limit * 1e9);
 
-        Class<?> handlerType = Class.forName(Construction.HANDLER);
+        Class<?> handlerType = Construction.handlerClass();
+        if (handlerType == null) throw new IllegalStateException("no BlockRenderer6343 GregTech handler class is present");
         final Object handler = registeredHandler(handlerType);
         if (handler == null) {
-            throw new IllegalStateException("no " + Construction.HANDLER + " among NEI's recipe pages");
+            throw new IllegalStateException("no " + handlerType.getName() + " among NEI's recipe pages");
         }
         Object listed = handlerType.getField("multiblocksList").get(null);
-        if (!(listed instanceof List)) throw new IllegalStateException(Construction.HANDLER + ".multiblocksList is not a list");
+        if (!(listed instanceof List)) {
+            throw new IllegalStateException(handlerType.getName() + ".multiblocksList is not a list");
+        }
         List<Object> controllers = new ArrayList<Object>((List<?>) listed);
         // Static initialisers of BlockRenderer6343's classes belong on the client thread, where NEI runs them.
         final Construction construction = ClientThread.call(() -> new Construction(handler), JOB_SECONDS);

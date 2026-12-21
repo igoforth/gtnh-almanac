@@ -9,7 +9,10 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ExecutionException;
+
+import com.mojang.authlib.GameProfile;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
@@ -39,10 +42,15 @@ import io.github.igoforth.almanac.run.Run;
  */
 final class Construction {
 
-    static final String HANDLER = "blockrenderer6343.integration.gregtech.GTNEIMultiblockHandler";
+    static final String[] HANDLERS = {
+        "blockrenderer6343.integration.gregtech.GTNEIMultiblockHandler",
+        "blockrenderer6343.integration.gregtech.GT_NEI_MultiblockHandler",
+        "blockrenderer6343.integration.nei.GT_NEI_MultiblocksHandler",
+    };
     static final String WORLD = "blockrenderer6343.client.world.TrackedDummyWorld";
     static final String API = "com.gtnewhorizon.structurelib.StructureLibAPI";
     private static final String BR_UTIL = "blockrenderer6343.client.utils.BRUtil";
+    private static final String FAKE_PLAYER_CLASS = "blockrenderer6343.client.world.ClientFakePlayer";
     private static final String TIER_DATA = "blockrenderer6343.client.utils.ConstructableData";
     private static final String ITEM_SOURCE = "blockrenderer6343.api.utils.CreativeItemSource";
     private static final String CONSTRUCTABLE = "com.gtnewhorizon.structurelib.alignment.constructable.IConstructable";
@@ -76,7 +84,11 @@ final class Construction {
     private final Method hasChanged;
     private final Method minPos;
     private final Method maxPos;
-    private final EntityPlayer player;
+    private final EntityPlayer sharedPlayer;
+    private final Constructor<?> newFakePlayer;
+    private static final GameProfile FAKE_PROFILE = new GameProfile(
+        UUID.fromString("518FDF18-EC2A-4322-832A-58ED1721309B"),
+        "[GregTech]");
     /** Distinct palette entries, over the whole run, whose block has no item form. */
     int unpicked;
     /** {@code getPickBlock} calls that threw; the entry then fell back to {@code getItem}/{@code getDamageValue}. */
@@ -101,20 +113,44 @@ final class Construction {
     private final Method onPreviewComplete;
     final Updates updates;
 
+    /** First BlockRenderer6343 GregTech NEI handler class present in this pack, or {@code null}. */
+    static Class<?> handlerClass() {
+        for (String name : HANDLERS) {
+            Class<?> c = optionalClass(name);
+            if (c != null) return c;
+        }
+        return null;
+    }
+
     /** @throws ReflectiveOperationException when a member every build needs is missing */
     Construction(Object handler) throws ReflectiveOperationException {
         this.handler = handler;
         constructable = Class.forName(CONSTRUCTABLE);
-        constructableStack = required(handler.getClass(), "getConstructableStack", constructable);
+        constructableStack = find(handler.getClass(), "getConstructableStack", constructable);
         Class<?> worldType = Class.forName(WORLD);
         newWorld = worldType.getConstructor();
-        hasChanged = required(worldType, "hasChanged");
+        hasChanged = find(worldType, "hasChanged");
         minPos = find(worldType, "getMinPos");
         maxPos = find(worldType, "getMaxPos");
-        player = (EntityPlayer) Class.forName(BR_UTIL).getField("FAKE_PLAYER").get(null);
+        EntityPlayer shared = null;
+        Constructor<?> fakeCtor = null;
+        Class<?> brUtil = optionalClass(BR_UTIL);
+        if (brUtil != null) {
+            try {
+                shared = (EntityPlayer) brUtil.getField("FAKE_PLAYER").get(null);
+            } catch (NoSuchFieldException absent) {
+                shared = null;
+            }
+        }
+        if (shared == null) {
+            Class<?> fakeType = Class.forName(FAKE_PLAYER_CLASS);
+            fakeCtor = fakeType.getConstructor(World.class, GameProfile.class);
+        }
+        sharedPlayer = shared;
+        newFakePlayer = fakeCtor;
         itemSource = Class.forName(ITEM_SOURCE).getField("instance").get(null);
         projector = (Item) required(Class.forName(API), "getDefaultHologramItem").invoke(null);
-        if (player == null || itemSource == null || projector == null) {
+        if ((sharedPlayer == null && newFakePlayer == null) || itemSource == null || projector == null) {
             throw new IllegalStateException("BlockRenderer6343's fake player, creative item source or the hologram item is null");
         }
         survival = Class.forName(SURVIVAL);
@@ -213,7 +249,7 @@ final class Construction {
      */
     Outcome controller(Object prototype) throws Exception {
         Outcome outcome = new Outcome(prototype.getClass().getName());
-        ItemStack stack = (ItemStack) constructableStack.invoke(handler, prototype);
+        ItemStack stack = controllerStack(prototype);
         if (stack == null || stack.getItem() == null) {
             outcome.skip = "no controller item";
             return outcome;
@@ -274,9 +310,18 @@ final class Construction {
         }
     }
 
+    /** The controller's item stack: {@code handler.getConstructableStack} in 1.2.16+, else {@code getStackForm(1L)}. */
+    private ItemStack controllerStack(Object prototype) throws ReflectiveOperationException {
+        if (constructableStack != null) return (ItemStack) constructableStack.invoke(handler, prototype);
+        Method getStackForm = find(prototype.getClass(), "getStackForm", long.class);
+        return getStackForm == null ? null : (ItemStack) getStackForm.invoke(prototype, Long.valueOf(1L));
+    }
+
     /** The structure built at {@code tier}, or {@code null} when nothing could be placed. */
     private Built build(Object prototype, ItemStack controllerItem, int tier, Outcome outcome) throws Exception {
         World world = (World) newWorld.newInstance();
+        EntityPlayer player = sharedPlayer != null ? sharedPlayer
+            : (EntityPlayer) newFakePlayer.newInstance(world, FAKE_PROFILE);
         boolean updating = updates.disable();
         try {
             ItemStack item = controllerItem.copy();
@@ -291,17 +336,17 @@ final class Construction {
             setHatchChannel(trigger, prototype);
             boolean modifies = onPreviewConstruct != null && previewModifier.isInstance(machine);
             if (modifies) onPreviewConstruct.invoke(machine, trigger);
-            if (!construct(te, machine, trigger, world, outcome)) return null;
+            if (!construct(te, machine, trigger, world, player, outcome)) return null;
             if (modifies && onPreviewComplete != null) onPreviewComplete.invoke(machine, trigger);
-            return read(world, facing(te));
+            return read(world, player, facing(te));
         } finally {
             updates.restore(updating);
         }
     }
 
     /** Places the structure; false when the machine can be built neither way. */
-    private boolean construct(TileEntity te, Object machine, ItemStack trigger, World world, Outcome outcome)
-        throws ReflectiveOperationException {
+    private boolean construct(TileEntity te, Object machine, ItemStack trigger, World world, EntityPlayer player,
+        Outcome outcome) throws ReflectiveOperationException {
         if (survival.isInstance(machine)) {
             Object environment = createEnvironment.invoke(null, itemSource, player);
             for (int round = 0; round < ROUNDS; round++) {
@@ -311,7 +356,7 @@ final class Construction {
                     construct.invoke(machine, trigger, Boolean.FALSE);
                     return true;
                 }
-                boolean changed = ((Boolean) hasChanged.invoke(world)).booleanValue();
+                boolean changed = hasChanged != null ? ((Boolean) hasChanged.invoke(world)).booleanValue() : placed > 0;
                 if (placed == COMPLETE || !changed) return true;
             }
             outcome.unsettledTiers++;
@@ -374,7 +419,7 @@ final class Construction {
     }
 
     /** Reads the smallest box around every placed block, as block registry name and world meta plus picked item. */
-    private Built read(World world, String facing) throws ReflectiveOperationException {
+    private Built read(World world, EntityPlayer player, String facing) throws ReflectiveOperationException {
         int[] region = trackedRegion(world);
         boolean tracked = region != null;
         if (!tracked) {
@@ -422,7 +467,7 @@ final class Construction {
                     }
                     String name = name(block, names);
                     int meta = world.getBlockMetadata(x, y, z);
-                    ItemStack item = picked(block, meta, name, world, x, y, z, picks);
+                    ItemStack item = picked(block, meta, name, world, player, x, y, z, picks);
                     String itemName = item == null ? null : Forms.registryName(item.getItem());
                     int before = palette.size();
                     runs.add(palette.indexOf(name, meta, itemName, itemName == null ? 0 : Forms.meta(item)));
@@ -443,7 +488,7 @@ final class Construction {
      * machine's own stack from its tile entity), else {@code getItem} and {@code getDamageValue}, as Forge's default
      * pick does. Picks of blocks without a tile entity are cached by block and meta. {@code null} when there is none.
      */
-    private ItemStack picked(Block block, int meta, String name, World world, int x, int y, int z,
+    private ItemStack picked(Block block, int meta, String name, World world, EntityPlayer player, int x, int y, int z,
         Map<String, ItemStack> picks) {
         boolean shared = !block.hasTileEntity(meta);
         String key = name + "@" + meta;
@@ -535,33 +580,41 @@ final class Construction {
         }
 
         static Updates resolve() {
-            try {
-                Class<?> mod = Class.forName("gregtech.GTMod");
-                Object proxy = null;
-                for (String field : new String[] { "proxy", "gregtechproxy" }) {
-                    try {
-                        proxy = mod.getField(field).get(null);
-                    } catch (NoSuchFieldException absent) {
-                        continue;
+            for (String modName : new String[] { "gregtech.GTMod", "gregtech.GT_Mod" }) {
+                try {
+                    Class<?> mod = Class.forName(modName);
+                    Object proxy = null;
+                    for (String field : new String[] { "proxy", "gregtechproxy" }) {
+                        try {
+                            proxy = mod.getField(field).get(null);
+                        } catch (NoSuchFieldException absent) {
+                            continue;
+                        }
+                        if (proxy != null) break;
                     }
-                    if (proxy != null) break;
-                }
-                Method managerOf = proxy == null ? null : find(proxy.getClass(), "getRunnableUpdateManager");
-                Object manager = managerOf == null ? null : managerOf.invoke(proxy);
-                if (manager != null) {
-                    Method is = find(manager.getClass(), "isCurrentThreadEnabled");
-                    Method set = find(manager.getClass(), "setCurrentThreadEnabled", boolean.class);
-                    if (is != null && set != null) {
-                        return new Updates(manager, is, set, "GTMod.proxy.getRunnableUpdateManager()");
+                    Method managerOf = proxy == null ? null : find(proxy.getClass(), "getRunnableUpdateManager");
+                    Object manager = managerOf == null ? null : managerOf.invoke(proxy);
+                    if (manager != null) {
+                        Method is = find(manager.getClass(), "isCurrentThreadEnabled");
+                        Method set = find(manager.getClass(), "setCurrentThreadEnabled", boolean.class);
+                        if (is != null && set != null) {
+                            return new Updates(manager, is, set, modName + ".proxy.getRunnableUpdateManager()");
+                        }
                     }
+                } catch (ClassNotFoundException | LinkageError | IllegalAccessException
+                    | InvocationTargetException absent) {
+                    // try the next class
                 }
-            } catch (ClassNotFoundException | LinkageError | IllegalAccessException | InvocationTargetException absent) {
-                // try the static switch
             }
-            Class<?> updates = optionalClass("gregtech.api.threads.RunnableMachineUpdate");
-            Method is = updates == null ? null : find(updates, "isCurrentThreadEnabled");
-            Method set = updates == null ? null : find(updates, "setCurrentThreadEnabled", boolean.class);
-            if (is != null && set != null) return new Updates(null, is, set, "RunnableMachineUpdate");
+            for (String cls : new String[] {
+                "gregtech.api.threads.RunnableMachineUpdate",
+                "gregtech.api.threads.GT_Runnable_MachineBlockUpdate"
+            }) {
+                Class<?> updates = optionalClass(cls);
+                Method is = updates == null ? null : find(updates, "isCurrentThreadEnabled");
+                Method set = updates == null ? null : find(updates, "setCurrentThreadEnabled", boolean.class);
+                if (is != null && set != null) return new Updates(null, is, set, cls);
+            }
             return new Updates(null, null, null, null);
         }
 
