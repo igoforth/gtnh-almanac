@@ -5,9 +5,74 @@
 | M1 scaffold and catalog | complete | `ci` green on GitHub (`igoforth/gtnh-almanac`, run 50686216892, 26 s). |
 | M2 schema, identity, builder on fixtures | complete | `check` and `compat` green on GitHub (run 50688249567). |
 | M3 harness and server export of 2.9.3 | complete | `export.yml` run 50697890970 on ubuntu-24.04: every M3 collector `complete`, the build sound; boot 96 s, 3.14 GiB peak RSS, 5 min 11 s job. |
-| M4 store, publish, gates, automatic reruns | next | DESIGN §18 M4. |
+| M4 store, publish, gates, automatic reruns | complete | 2.9.3 published from cloudflare-fs (run 50708789108); a `packages/build`-only push rebuilt with outcome `build` and no game launch (run 50709863948). |
+| M5 client export | next | DESIGN §18 M5. |
 
-## M3: harness and server export of 2.9.3 (2026-12-20)
+## M4: store, publish, gates, automatic reruns (2026-12-21)
+
+**Landed**
+
+- `packages/store`:
+  - backends `file:`, `r2:` and `cffs:`; the last two are one S3 client signed with aws4fetch;
+  - multipart uploads above the part size, which is 16 MiB for cffs;
+  - `verify()` (HeadBucket);
+  - the layout, pointer and index documents, directory transfer, and prune.
+- `packages/gates`: G1–G4, G7 and G8, with `thresholds.json` and the `catalog/acknowledged.json` acknowledgements.
+  - G1 also reads each side's run status, which the build report now carries.
+- `packages/cli`:
+  - run keys (DESIGN §10) and `plan`;
+  - `export`: the planned stages, the gates, then publish or reject. A no-op publish happens when the content hash is
+    unchanged;
+  - `mirror`, `index` (changes.sqlite, index.json, failure issues, prune), `promote` (rollback and reviewed
+    promotion) and `pull`.
+- Workflows: `export.yml` (plan → exporter when needed → the matrix over `export-release.yml` → index) and
+  `discover.yml`.
+- The store is the owner's cloudflare-fs, with the reasons in DESIGN §9.2. cloudflare-fs gained multi-key S3 auth
+  scoped per bucket (its branch `s3-multi-key`, deployed), and gtnh-almanac has its own key.
+
+**Measurements**
+
+- Live store (`cffs://gtnh-almanac`), measured from the dev box:
+
+  | | |
+  |---|---|
+  | HeadBucket | 1.5 s |
+  | small put or get | ~0.3 s |
+  | 40 MiB multipart upload | 14.6 s |
+  | 40 MiB download | 6.3 s |
+  | mirroring 2.9.3's two packs (1.33 GB, the client downloaded from upstream) | 604 s |
+  | `almanac pull 2.9.3` (data.sqlite.zst, 23.6 MB) | 7.8 s |
+
+- First publish, run 50708789108:
+  - the pack came from the store mirror;
+  - `ready` after 92 s, collectors 4 s, peak RSS 3.07 GiB, the release job 6 min 22 s;
+  - G1, G2 and G8 passed; G3, G4 and G7 were skipped for lack of a baseline.
+- Rebuild only, run 50709863948:
+  - plan, release and index took 1 min 46 s in all;
+  - G3 passed; G7 passed with 0 of 250,259 keys lost;
+  - the content was unchanged, so the pointer moved to the new build key and reused the stored files.
+- The pulled database opens under Node 24.22.2's `node:sqlite` (`compat.mjs`).
+- 219 tests, including the pipeline integration test on a `file:` store: publish, G3 rejection, failure issue
+  through a stubbed `gh`, pull, promote and rollback.
+
+**Open**
+
+- **Consumer access.** DESIGN §16 wants consumers to pull with a read-only token, but cloudflare-fs keys are scoped by
+  bucket, not read-only. Options: a read-only flag on cffs keys, or a pull through a public channel.
+- **From the gates review:**
+  - M5's builder must drop `NotEnoughItems:neiFluidDisplay` entries from the NEI item list, or G2 must check `items`
+    as well as slots.
+  - G3's coverage checks need counts the report does not have yet (items with an en_US name, icons, tooltips).
+  - `almanac gate --all` on a retired release with an older schema would fail its `user_version` checks; it should
+    judge against the schema that build recorded.
+  - The "keys gained and lost against P" summary is not built yet.
+- **From the cloudflare-fs agent, to fix in that repo:**
+  - aborting a multipart upload can delete a deduplicated staged chunk that another pending write references;
+  - HeadBucket accepts a top-level file;
+  - `pnpm run deploy` from its root fails; deploy from `crates/cffs-edge/` works.
+- `discover.yml` has not run yet. Its first scheduled or dispatched run commits catalog changes with
+  `GITHUB_TOKEN`.
+
 
 **Landed**
 
