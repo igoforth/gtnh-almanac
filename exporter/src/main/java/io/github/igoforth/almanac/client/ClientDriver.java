@@ -5,6 +5,7 @@ import java.util.List;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.multiplayer.GuiConnecting;
 import net.minecraft.client.multiplayer.ServerData;
 
@@ -49,6 +50,7 @@ public final class ClientDriver {
     private int pagesSeen = -1;
     private int pagesStableSince;
     private int lastReport;
+    private boolean inventoryOpened;
     private boolean started;
 
     private ClientDriver(Run run, String join) {
@@ -100,6 +102,13 @@ public final class ClientDriver {
                 Integer.valueOf(pages),
                 Integer.valueOf(ticks - pagesStableSince),
                 Integer.valueOf(ticks - inWorldSince));
+        }
+        // NEI before 2.7.0 builds its item list when the first container screen opens, not when its plugins are loaded.
+        if (loaded && !listed && !inventoryOpened && ticks - pagesStableSince >= PAGES_STABLE) {
+            inventoryOpened = true;
+            Run.LOG.info("almanac: opening the inventory so that NEI builds its item list");
+            mc.displayGuiScreen(new GuiInventory(mc.thePlayer));
+            mc.displayGuiScreen(null);
         }
         if (!loaded || !listed || pages == 0 || ticks - pagesStableSince < PAGES_STABLE || ticks - inWorldSince < IN_WORLD) {
             if (ticks - inWorldSince > READY_LIMIT) {
