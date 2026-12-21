@@ -93,7 +93,7 @@ describe("the fixture against itself", () => {
 	it("judges the client side because it ran, though only the server is required", () => {
 		const g1 = gateOf(gates(fixture), "G1");
 		expect(g1.summary).toBe(
-			"server: 7 collectors, 7 complete, 0 partial, 0 absent, 0 failed; client: 10 collectors, 9 complete, 1 partial, 0 absent, 0 failed",
+			"server: 7 collectors, 7 complete, 0 partial, 0 absent, 0 failed; client: 10 collectors, 9 complete, 1 partial, 0 absent, 0 failed; static: 3 collectors, 3 complete, 0 partial, 0 absent, 0 failed",
 		);
 		// The fixture's client marks nei-recipes partial, and its craftingstation page truncated.
 		expect(g1.details).toContain(

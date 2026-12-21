@@ -67,33 +67,20 @@ function average(src: Rgba, side: number, size: number): Buffer {
 }
 
 /**
- * One `size × size` block texture tile, as alu's `tile_of` makes it: the square at the top (an animation's
- * first frame), shrunk by averaging when it is a whole multiple bigger, sampled to the nearest pixel otherwise.
+ * One `size × size` block texture tile: the square at the top, which is an animation's first frame (the build
+ * stores frames stacked top to bottom), fitted as an icon cell is when it is not already `size` px.
  */
 export function textureTile(src: Rgba, size: number): Buffer {
 	const side = Math.min(src.width, src.height);
-	const out = Buffer.alloc(size * size * 4);
-	if (side === size) {
-		for (let y = 0; y < size; y++)
-			src.data.copy(
-				out,
-				y * size * 4,
-				y * src.width * 4,
-				y * src.width * 4 + size * 4,
-			);
-		return out;
-	}
-	if (side % size === 0) return average(src, side, size);
-	for (let ty = 0; ty < size; ty++) {
-		for (let tx = 0; tx < size; tx++) {
-			const o =
-				(Math.floor((ty * side) / size) * src.width +
-					Math.floor((tx * side) / size)) *
-				4;
-			src.data.copy(out, (ty * size + tx) * 4, o, o + 4);
-		}
-	}
-	return out;
+	const square = Buffer.alloc(side * side * 4);
+	for (let y = 0; y < side; y++)
+		src.data.copy(
+			square,
+			y * side * 4,
+			y * src.width * 4,
+			y * src.width * 4 + side * 4,
+		);
+	return iconCell({ width: side, height: side, data: square }, size);
 }
 
 /**

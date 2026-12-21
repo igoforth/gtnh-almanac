@@ -20,8 +20,9 @@ export interface TextureStats {
  * `textures/atlas.png` and `textures/atlas.json` from `block_textures`, with alu's choice of textures
  * (`make-packdata.py textures`): the ones `blocks.jsonl` names, in its order, then every vanilla block texture
  * (top level of `assets/minecraft/textures/blocks/`) by name, which the brain draws common blocks the colour
- * table leaves out with. A name is matched as written, else in any case, as alu matches jar paths. A named
- * texture the store lacks, or whose PNG does not decode, is listed in `missing`.
+ * table leaves out with. The build already stores a `blocks.texture` name that matches a jar's file only in
+ * another case under that name, as alu matches jar paths. A named texture the store lacks, or whose PNG does
+ * not decode, is listed in `missing`.
  */
 export function writeTextures(
 	src: Source,
@@ -36,10 +37,6 @@ export function writeTextures(
 		.iterate() as Iterable<{ texture: string; image: string }>)
 		stored.set(textureName(row.texture), row.image);
 	if (stored.size === 0) return null;
-	const anyCase = new Map<string, string>();
-	for (const [name, image] of stored)
-		if (!anyCase.has(name.toLowerCase()))
-			anyCase.set(name.toLowerCase(), image);
 	const png = images.prepare("SELECT png FROM images WHERE sha256 = ?");
 
 	const wanted = [...new Set(named)];
@@ -53,7 +50,7 @@ export function writeTextures(
 	const index: Record<string, number> = {};
 	const missing: string[] = [];
 	for (const name of wanted) {
-		const image = stored.get(name) ?? anyCase.get(name.toLowerCase());
+		const image = stored.get(name);
 		const blob =
 			image === undefined
 				? undefined
