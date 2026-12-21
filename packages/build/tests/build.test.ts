@@ -219,6 +219,19 @@ describe("the fixture build", () => {
 		).toEqual({ nbt: null });
 	});
 
+	it("sorts the outputs of GT maps whose output order is unstable, so a reordering is one recipe", () => {
+		const centrifuge = recipesIn("gt:gt.recipe.centrifuge");
+		expect(centrifuge.map((r) => r.copies)).toEqual([2]);
+		expect(
+			slotsOf(centrifuge[0]?.key as string)
+				.filter((s) => s.side === "out")
+				.map((s) => [s.slot, s.key]),
+		).toEqual([
+			[0, "minecraft:clay_ball@0"],
+			[1, "minecraft:sand@0"],
+		]);
+	});
+
 	it("keeps identity fields in extra and clamps negative EU/t", () => {
 		expect(recipesIn("gt:gt.recipe.fusionreactor").map((r) => r.extra)).toEqual(
 			['{"fusion_threshold":160000000}'],
@@ -268,6 +281,7 @@ describe("the fixture build", () => {
 		).map((r) => r.key);
 		expect(categories).toEqual([
 			"gt:gt.recipe.assembler",
+			"gt:gt.recipe.centrifuge",
 			"gt:gt.recipe.dieselgeneratorfuels",
 			"gt:gt.recipe.fusionreactor",
 			"gt:gt.recipe.orphanmap",

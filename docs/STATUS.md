@@ -4,7 +4,8 @@
 |---|---|---|
 | M1 scaffold and catalog | complete | `ci` green on GitHub (`igoforth/gtnh-almanac`, run 50686216892, 26 s). |
 | M2 schema, identity, builder on fixtures | complete | `check` and `compat` green on GitHub (run 50688249567). |
-| M3 harness and server export of 2.9.3 | done locally | Every M3 collector `complete` on 2.9.3; the GitHub dispatch run is still to do. |
+| M3 harness and server export of 2.9.3 | complete | `export.yml` run 50697890970 on ubuntu-24.04: every M3 collector `complete`, the build sound; boot 96 s, 3.14 GiB peak RSS, 5 min 11 s job. |
+| M4 store, publish, gates, automatic reruns | next | DESIGN §18 M4. |
 
 ## M3: harness and server export of 2.9.3 (2026-12-20)
 
@@ -47,7 +48,13 @@ All six collectors are `complete`, and the build has no invalid rows, collisions
 
 **Open**
 
-- The GitHub `export.yml` dispatch for 2.9.3 must run green. It is M3's last "done when", and it gives runner timings.
+- Repeat exports of 2.9.3 are not byte-identical. Two causes, both handled:
+  - 113 GT recipes came back with their outputs in another order. Their maps are listed in
+    `data/unordered-outputs.json`, and their outputs are sorted.
+  - Two GT++ fluid colours depend on startup order (DESIGN Q17). M4's no-op publish and G7 compare per-table
+    hashes and accept a `fluids`-only difference.
+- Item meta follows the alu body's rule `isItemStackDamageable() ? 0 : getItemDamage()`, so keys join with the bot's
+  inventory (DESIGN §6.1).
 - Crafting skips special recipe classes, counted in the collector notes: 2,304 dynamic NBT recipes, 155 AE2 and 66
   Blood Magic recipes, and a long tail. M5's G5 cross-check against NEI measures the gap.
 - `cropsnh_crop` metadata objects are skipped; M8 covers crops.
@@ -167,7 +174,6 @@ All six collectors are `complete`, and the build has no invalid rows, collisions
 
 ## Next
 
-1. Run `export.yml` for 2.9.3 on GitHub, then record the runner's boot time, export time and peak RSS in DESIGN §11.6.
-2. M4 adds the store, pointers, `plan`, gates G1–G4, G7 and G8, `promote`, the full `export.yml` on push, `discover.yml`
+M4 adds the store, pointers, `plan`, gates G1–G4, G7 and G8, `promote`, the full `export.yml` on push, `discover.yml`
    and `pull`.
 
