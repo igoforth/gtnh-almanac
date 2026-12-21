@@ -1,1 +1,121 @@
-[]
+[
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:bw.recipe.BacteriaVat",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:bw.recipe.biolab",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:cropsnh.recipes.cropBreeder",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:cropsnh.recipes.cropGeneExtractor",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:cropsnh.recipes.cropSynthesizer",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:gt.recipe.alloysmelter",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:gt.recipe.assembler",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:gt.recipe.autoclave",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:gt.recipe.beamcrafter",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:gt.recipe.chemicalbath",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:gt.recipe.extruder",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:gt.recipe.fluidsolidifier",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:gt.recipe.laserengraver",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:gt.recipe.press",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:gt.recipe.spaceAssembler",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:gt.recipe.treefarm",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "minecraft:crafting",
+    "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
+    "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  }
+]

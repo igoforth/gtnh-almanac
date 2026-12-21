@@ -6,7 +6,92 @@
 | M2 schema, identity, builder on fixtures | complete | `check` and `compat` green on GitHub (run 50688249567). |
 | M3 harness and server export of 2.9.3 | complete | `export.yml` run 50697890970 on ubuntu-24.04: every M3 collector `complete`, the build sound; boot 96 s, 3.14 GiB peak RSS, 5 min 11 s job. |
 | M4 store, publish, gates, automatic reruns | complete | 2.9.3 published from cloudflare-fs (run 50708789108); a `packages/build`-only push rebuilt with outcome `build` and no game launch (run 50709863948). |
-| M5 client export | next | DESIGN §18 M5. |
+| M5 client export | complete | 2.9.3's full build (`1c85ebb2`) published by reviewed promotion: G7 caught the expected NBT-identity change against the server-only baseline. |
+| M6 static readers and the packdata bridge | next | DESIGN §18 M6. |
+
+## M5: client export (2026-12-21)
+
+**Landed**
+
+- `packages/harness`:
+  - a Prism launcher: instance resolution, runtime downloads verified by sha1 into a shared cache, an offline account
+    with Java's name-based UUID, `options.txt`;
+  - Xvfb with llvmpipe;
+  - shared supervision for both sides;
+  - the server stays up until the client is done.
+  - Q13: our own launcher, not upstream's prism-bootstrap.
+- `exporter/`:
+  - the client driver: join, NEI readiness, then the collectors;
+  - nei-items, names, nei-pages (NEI's recipe id), nei-recipes (uncapped permutations, fluid displays resolved, GT
+    outputs once with their chances), structures (with the placed item), blocks, tooltips, icons and fluid-icons;
+  - server-side chisel.
+- `packages/build`:
+  - the tooltips, structures, carving and blocks tables;
+  - `images.sqlite`, with its own content hash;
+  - coverage counts;
+  - the G5 cross-check.
+- `packages/gates`: G5; G3 coverage; G1 now judges and requires both sides.
+- `packages/cli`: images.sqlite through publish, promote and `pull --images`.
+- NEI page keys are `nei:<recipe id>/<handler class>` (DESIGN §6.3).
+
+**Measurements**
+
+- Local, Ryzen 7 5800X with llvmpipe:
+
+  | | |
+  |---|---|
+  | client: launch to NEI ready | 120–130 s |
+  | client collectors | 306–342 s |
+  | client peak RSS | 9.4–9.9 GiB |
+  | server peak RSS | 3.2 GiB |
+
+- CI, ubuntu-24.04, run 50724754334:
+
+  | | |
+  |---|---|
+  | server ready | 94 s |
+  | client: launch to NEI ready | 220 s |
+  | client collectors | 524 s |
+  | client peak RSS | 9.78 GiB |
+  | server peak RSS | 3.40 GiB |
+
+  That fits 16 GB (Q2).
+- Output:
+
+  | | 2.9.3 |
+  |---|---|
+  | items | 60,680 (40,479 in NEI, all with English names) |
+  | recipes | 299,703 in 323 categories (155 NEI pages) |
+  | NEI recipe records | 296,488 |
+  | tooltip records | 46,870 |
+  | structures | 1,477, for all 334 controllers |
+  | Chisel groups | 330 |
+  | blocks | 5,273 |
+  | `data.sqlite` | 129 MB |
+  | `images.sqlite` | 90 MB |
+
+- Icons (Q3): 56,008 of 56,037 item stacks drawn at 32 px (49,798 distinct PNGs; 19 blank, 6 magenta, 4
+  checkerboard), plus 1,469 of 1,474 fluids.
+- G5: 151,406 of 183,890 server comparison keys (82.3%) are drawn by NEI; 60 GT maps match exactly.
+
+**Decisions and findings**
+
+- **Q5:** NEI 2.8.178's handler id defaults to the class name, so the pages record NEI's own recipe id. That id is
+  shared by every page of a kind, so keys add the handler class.
+- **G5 is hard only when a map's NEI page draws nothing.** GT shows the cutting saw only through
+  `gt.recipe.fakecuttingsaw`.
+- **The first full build changed 33,857 GT and crafting keys against the server-only baseline**, through the
+  NEI-listed NBT identity rule (DESIGN §6.1). The same server raw gives the old keys only without the client side.
+  The owner approved a reviewed promotion: 17 G7 acknowledgements for build `1c85ebb2`. G1 now requires the client
+  side, so a run without it fails instead of silently reverting these keys.
+
+**Open**
+
+- **`almanac promote` does not rewrite `index.json`,** so `pull` serves the old build until the next index job.
+  Promote should refresh the index itself.
+- **G5 differences on 108 maps are notes,** not yet studied. The likely causes: NEI permutation lists against ore
+  members, NEI-only display recipes, and EU/t differences.
+- **BlockRenderer6343 also previews non-GT StructureLib multiblocks.** Those are not exported yet.
 
 ## M4: store, publish, gates, automatic reruns (2026-12-21)
 

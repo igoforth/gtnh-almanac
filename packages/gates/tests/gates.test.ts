@@ -274,11 +274,21 @@ describe("G1 completion", () => {
 		expect(subjectsOf(gates(candidate), "G1")).toEqual(["client"]);
 	});
 
-	it("passes a server-only export until the client is required", async () => {
+	it("passes a server-only export only while the client is not required", async () => {
 		const serverOnly = await buildCandidate(
 			await rawCopy({ remove: ["client"] }),
 		);
-		const g1 = gateOf(gates(serverOnly, { same: null, previous: null }), "G1");
+		const g1 = gateOf(
+			gates(serverOnly, {
+				same: null,
+				previous: null,
+				thresholds: {
+					...thresholds,
+					G1: { ...thresholds.G1, sides: ["server"] },
+				},
+			}),
+			"G1",
+		);
 		expect(g1.status).toBe("pass");
 		expect(g1.details).toContain(
 			"not judged (did not run, not required in G1 sides): client",

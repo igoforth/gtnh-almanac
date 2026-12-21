@@ -1,6 +1,6 @@
 {
   "G1": {
-    "sides": ["server"],
+    "sides": ["server", "client"],
     "collectorMods": {
       "gregtech-maps": "gregtech",
       "nei-*": "NotEnoughItems",

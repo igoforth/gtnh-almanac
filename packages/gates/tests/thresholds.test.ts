@@ -3,9 +3,9 @@ import { modOf } from "../src/gates/completion.ts";
 import { readThresholds, Thresholds } from "../src/thresholds.ts";
 
 describe("thresholds.json", () => {
-	it("parses, requires the server side and tolerates partial NEI recipes", () => {
+	it("parses, requires both sides and tolerates partial NEI recipes", () => {
 		const t = readThresholds();
-		expect(t.G1.sides).toEqual(["server"]);
+		expect(t.G1.sides).toEqual(["server", "client"]);
 		expect(t.G1.partialTolerant).toEqual(["nei-recipes"]);
 		expect(t.G3).toMatchObject({
 			nameCoverageDrop: 0.001,
