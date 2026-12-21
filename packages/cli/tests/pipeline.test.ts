@@ -261,6 +261,12 @@ describe("publish, reject, index (DESIGN §18 M4)", () => {
 				subject: "gt:gt.recipe.fusionreactor",
 			}),
 		);
+		const index = JSON.parse(
+			((await openStore().get(layout.index)) as Buffer).toString("utf8"),
+		) as {
+			releases: { buildKey: string }[];
+		};
+		expect(index.releases[0]?.buildKey).toBe(second.buildKey);
 	});
 
 	it("rolls back to the previous build", async () => {

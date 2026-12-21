@@ -13,6 +13,7 @@ import {
 import { KEEP_PREVIOUS, type PublishedReport } from "../publish.ts";
 import { findRelease } from "../release.ts";
 import { headCommit } from "../runkeys.ts";
+import { runIndex } from "./index.ts";
 
 export interface PromoteOptions {
 	catalogDir: string;
@@ -132,4 +133,6 @@ export async function runPromote(
 	};
 	await writePointer(store, next);
 	console.log(`${release.id} now points at ${buildKey}`);
+	// `pull` reads index.json, so a promotion refreshes it rather than waiting for the next index job.
+	await runIndex({ catalogDir: o.catalogDir });
 }
