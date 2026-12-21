@@ -165,32 +165,48 @@ describe("recipe keys", () => {
 });
 
 describe("NEI category keys", () => {
-	it("uses the handler id, else class/overlay, and separates equal pages by their English name", () => {
+	it("uses NEI's recipe id with the handler class, else class/overlay, and separates equal pages by their English name", () => {
 		expect(
 			neiCategoryKeys([
 				{
-					handlerId: "craftingstation",
-					handlerClass: "x.CraftingStationHandler",
-					name: "Crafting Station",
+					handlerId: "crafting",
+					handlerClass: "x.ShapedRecipeHandler",
+					overlay: "crafting",
+					name: "Shaped Crafting",
+				},
+				{
+					handlerId: "crafting",
+					handlerClass: "y.ShapedRecipeHandler",
+					overlay: "crafting",
+					name: "Shaped Crafting",
+				},
+				{
+					handlerId: "x.LoneHandler",
+					handlerClass: "x.LoneHandler",
+					name: "Lone",
+				},
+				{
+					handlerId: "metalformer",
+					handlerClass: "z.MetalFormer",
+					overlay: "metalformer",
+					name: "Metal Former",
+				},
+				{
+					handlerId: "metalformer",
+					handlerClass: "z.MetalFormer",
+					overlay: "metalformer",
+					name: "Metal Former Too",
 				},
 				{ handlerClass: "x.FuelRecipeHandler", overlay: "fuel", name: "Fuel" },
-				{
-					handlerClass: "x.MachineHandler",
-					overlay: "machine",
-					name: "Macerator",
-				},
-				{
-					handlerClass: "x.MachineHandler",
-					overlay: "machine",
-					name: "Pulverizer",
-				},
 				{ handlerClass: "x.NoOverlay", name: "Plain" },
 			]),
 		).toEqual([
-			"nei:craftingstation",
+			"nei:crafting/x.ShapedRecipeHandler",
+			"nei:crafting/y.ShapedRecipeHandler",
+			"nei:x.LoneHandler",
+			"nei:metalformer/z.MetalFormer/metal-former",
+			"nei:metalformer/z.MetalFormer/metal-former-too",
 			"nei:x.FuelRecipeHandler/fuel",
-			"nei:x.MachineHandler/machine/macerator",
-			"nei:x.MachineHandler/machine/pulverizer",
 			"nei:x.NoOverlay",
 		]);
 	});

@@ -344,7 +344,7 @@ All key derivation lives in `packages/schema/src/identity/`, with golden tests. 
 | Vanilla/Forge crafting, furnace | `minecraft:crafting`, `minecraft:smelting` |
 | Thaumcraft | `thaumcraft:<type>` (`arcane`, `crucible`, `infusion`, `essentia-smelting`) |
 | Natural-key families | `forestry:bees`, `ic2:crops`, `cropsnh:crops`, `kubatech:mobs` |
-| NEI page | `nei:<handler id>`. The handler id is NEI's own when the NEI build exposes one (unverified per NEI version), otherwise `<handler class>/<overlay identifier>`. When two pages are still equal, append the slug of the English page name |
+| NEI page | `nei:<recipe id>/<handler class>`. The recipe id is NEI's own (`RecipeCatalysts.getRecipeID`: the overlay id, else the handler id). NEI shares one recipe id among every page of a kind (2.9.3: twenty `crafting` pages from AE2, ProjectRed, Blood Magic and others; three `metalformer` pages), so the class is always part of the key, and a page keeps its key when another mod adds one with the same id. When the recipe id is the class itself, the key is `nei:<class>`; an NEI without recipe ids gives `nei:<class>/<overlay>`. Pages still equal after that get the slug of their English name appended |
 
 - Aliases live in `packages/build/data/category-aliases.json` as `{from, to, before}` entries scoped by release (for example, GT++ maps `gtpp.recipe.*` → `gt.recipe.*` before `2.9.0-rc-1`, inferred from factory-flow's `carry-recipe-ids.mjs`, to be verified per release in M7). `categories.native` keeps the release's own spelling, and the body's `recipeKey` matches against `native`.
 - Two categories with the same key in one release fail gate G2.
