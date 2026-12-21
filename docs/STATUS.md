@@ -7,7 +7,64 @@
 | M3 harness and server export of 2.9.3 | complete | `export.yml` run 50697890970 on ubuntu-24.04: every M3 collector `complete`, the build sound; boot 96 s, 3.14 GiB peak RSS, 5 min 11 s job. |
 | M4 store, publish, gates, automatic reruns | complete | 2.9.3 published from cloudflare-fs (run 50708789108); a `packages/build`-only push rebuilt with outcome `build` and no game launch (run 50709863948). |
 | M5 client export | complete | 2.9.3's full build (`1c85ebb2`) published by reviewed promotion: G7 caught the expected NBT-identity change against the server-only baseline. |
-| M6 static readers and the packdata bridge | next | DESIGN §18 M6. |
+| M6 static readers and the packdata bridge | complete on our side | 2.9.3 build `c6decaab` (static stage in CI, no game launch); its packdata passes alu's two real-data tests and loads in the brain with no warnings. alu's `live:testserver` pass is theirs to run. |
+| M7 backfill and dailies | next | DESIGN §18 M7. |
+
+## M6: static readers and the packdata bridge (2026-12-21)
+
+**Landed**
+
+- `packages/static` reads three things straight from the client zip:
+  - the quest book, from either the 2.9.3 single `DefaultQuests.json.gz` or the older per-quest directory;
+  - the GuideNH pages;
+  - the block textures, using the vanilla client jar named by the pack's patch.
+- The M6 tables are in `data.sqlite`, and `block_textures` is filled in `images.sqlite`.
+- The static stage runs in `export`: CI plans `static+build` when the static key is new, and stores the static raw
+  input under its own key.
+- `packages/packdata` and `almanac emit packdata <release>` write alu's `brain/packdata/*` from a build, with a
+  strict contract per file. Without `--from`, the command pulls the release into `$ALMANAC_CACHE/pulled/<build>/`.
+
+**Measurements**
+
+- **Our port against alu's own Python on 2.9.3:**
+  - 3,798 quests identical field for field, in the same order;
+  - 46 chapters;
+  - 721 guide pages;
+  - 6,377 atlas cells pixel-identical.
+
+  alu's own reader cannot read 2.9.3's single-file quest book.
+- **CI run 50737769582:** static stage plus build from the stored game raw input.
+  - The stage read 3,798 quests in 0.7 s, 721 guide pages in 0.4 s and 24,631 textures in 14.1 s.
+  - Every gate passed; G7 lost 0 keys and added 0.
+  - Published build `c6decaab`.
+- **Emit from the published build:**
+  - 34.6 s including the pull; 173 MB of output;
+  - `recipes.jsonl` is 120 MB with `any` uncapped.
+- **alu's checks, in a scratch copy of the brain at alu `2c6ad4c` under Node 24.22.2:**
+  - the two real-packdata tests (`planner-adapter`, `production`) pass;
+  - `loadPackData` reads every file with no warnings in 1.5 s.
+- **Counts against alu's 2.9.0 export:**
+
+  | | 2.9.3 | alu 2.9.0 |
+  |---|---|---|
+  | items | 45,369 | 63,678 |
+  | recipes | 299,544 on 365 pages | ~296k |
+  | machines / structure lines | 334 / 1,483 | 334 / 1,426 |
+  | Chisel groups | 330 | 297 |
+  | tooltips | 36,611 | 54,732 |
+  | quests / chapters | 3,798 / 46 | 3,814 / 46 |
+  | guide pages | 721 | 689 |
+  | texture cells | 6,100 | 5,487 |
+
+**Open (data the brain uses that a build lacks; DESIGN §16)**
+
+- Names for the 15,311 items NEI does not list. They are left out of `items.jsonl`, which is why it is shorter than
+  alu's.
+- NEI page titles: handlers fall back to keys.
+- GT recipe categories within a map: nine NEI pages merge into their map.
+- Catalysts of the crafting and furnace pages.
+- The NEI list position of NBT stacks.
+- alu runs `live:testserver` on its isolated test instance when one is up.
 
 ## M5: client export (2026-12-21)
 
