@@ -35,7 +35,9 @@
  */
 dependencies {
     // GregTech is reached only through the era adapters, whose source sets declare their GT jar in build.gradle.kts.
-    // Every other mod is reached by reflection, so the main source set compiles against Forge alone.
+    // The client collectors compile against NotEnoughItems as GTNH 2.9.3 ships it (DreamAssemblerXXL
+    // releases/manifests/2.9.3.json); its classes are loaded only in a client. Every other mod is reached by reflection.
+    compileOnly("com.github.GTNewHorizons:NotEnoughItems:2.8.178-GTNH:dev") { transitive = false }
 
     testImplementation(platform("org.junit:junit-bom:5.14.5"))
     testImplementation("org.junit.jupiter:junit-jupiter")

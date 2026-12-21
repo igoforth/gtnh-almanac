@@ -1,0 +1,324 @@
+package io.github.igoforth.almanac.client.tooltips;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.ByteBuffer;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.gui.inventory.GuiContainer;
+import net.minecraft.client.gui.inventory.GuiInventory;
+import net.minecraft.inventory.Slot;
+import net.minecraft.item.ItemStack;
+
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
+
+import codechicken.nei.guihook.GuiContainerManager;
+import codechicken.nei.guihook.IContainerObjectHandler;
+import io.github.igoforth.almanac.reflect.Reflect;
+import io.github.igoforth.almanac.run.Run;
+
+/**
+ * Puts the game where a player is who reads a tooltip: the inventory screen open, the mouse resting on a slot, a
+ * chosen stack under it, chosen keys held. Ported from alu's {@code Hover}. Nothing goes to the server and no real
+ * input is made. NEI asks its object handlers for the stack under the mouse, and this one answers with the chosen
+ * stack, the way NEI's own item panel does. The mouse position and the held keys are swapped where the game reads
+ * them, for as long as one job on the client thread lasts. Every mod that builds a tooltip then sees what it sees for
+ * a player.
+ * <p>
+ * Keys and the mouse are read from lwjgl3ify's SDL state when that mod is installed ({@code org.lwjglx.input}, with
+ * forwarders under {@code org.lwjgl.input}; checked against lwjgl3ify 3.1.0, 2026-12-20), and from LWJGL 2's own
+ * buffers otherwise. Everything this changes is put back by {@link #release}, {@link #mouseBack} and
+ * {@link #close}.
+ * <p>
+ * Client thread only, apart from the constructor, which only looks members up.
+ */
+final class Hover implements IContainerObjectHandler {
+
+    private final Minecraft mc = Minecraft.getMinecraft();
+    /** The screen before {@link #open}, and the one opening the inventory brought up; {@link #close} swaps back. */
+    private GuiScreen previous;
+    private GuiScreen shown;
+    private GuiContainer screen;
+    private boolean opened;
+    private boolean registered;
+    private ItemStack stack;
+
+    // lwjgl3ify: the key state is a buffer SDL hands over, behind a public field, indexed by SDL scancode.
+    private Field sdlKeys;
+    private Method sdlScancode;
+    private Object sdlBefore;
+    private boolean sdlSwapped;
+    private ByteBuffer pretend;
+    // LWJGL 2: a buffer of its own, indexed by LWJGL key code, whose contents are swapped.
+    private ByteBuffer lwjglKeys;
+    private byte[] lwjglBefore;
+    /** Why no key can be held here, or {@code null} when one can. */
+    private String noKeys;
+    private boolean holdFailed;
+
+    // The mouse position fields: x, y, and lwjgl3ify's latestX, latestY.
+    private final Field[] mouse = new Field[4];
+    private final int[] mouseBefore = new int[4];
+    private boolean mouseMoved;
+    private boolean aimFailed;
+
+    Hover() {
+        try {
+            Class<?> keyboard = Class.forName("org.lwjglx.input.Keyboard");
+            sdlKeys = keyboard.getField("sdlKeyPressedArray");
+            sdlScancode = Class.forName("org.lwjglx.input.KeyCodes").getMethod("lwjglToSdlScancode", int.class);
+        } catch (Throwable notLwjgl3ify) {
+            Capture.rethrowFatal(notLwjgl3ify);
+            sdlKeys = null;
+            sdlScancode = null;
+            try {
+                lwjglKeys = (ByteBuffer) Reflect.get(
+                    Reflect.field(Class.forName("org.lwjgl.input.Keyboard"), "keyDownBuffer"), null);
+            } catch (Throwable t) {
+                Capture.rethrowFatal(t);
+                noKeys = "neither lwjgl3ify's Keyboard.sdlKeyPressedArray nor LWJGL 2's Keyboard.keyDownBuffer is there ("
+                    + t + ")";
+            }
+        }
+        String[] names = { "x", "y", "latestX", "latestY" };
+        for (String owner : new String[] { "org.lwjglx.input.Mouse", "org.lwjgl.input.Mouse" }) {
+            try {
+                Class<?> c = Class.forName(owner);
+                for (int i = 0; i < names.length; i++) {
+                    try {
+                        mouse[i] = Reflect.field(c, names[i]);
+                    } catch (IllegalStateException absent) {
+                        mouse[i] = null;
+                    }
+                }
+                if (mouse[0] != null && mouse[1] != null) break;
+            } catch (Throwable t) {
+                Capture.rethrowFatal(t);
+            }
+        }
+    }
+
+    /**
+     * Opens the inventory screen unless a screen with slots is open already, and registers as NEI's object handler.
+     *
+     * @throws IllegalStateException when there is no player or no screen with slots came up
+     */
+    void open() {
+        previous = mc.currentScreen;
+        if (!(previous instanceof GuiContainer)) {
+            if (mc.thePlayer == null) throw new IllegalStateException("there is no player, so no inventory to open");
+            mc.displayGuiScreen(new GuiInventory(mc.thePlayer));
+            opened = true;
+            shown = mc.currentScreen;
+        }
+        if (!(mc.currentScreen instanceof GuiContainer)) {
+            throw new IllegalStateException("opening the inventory left the screen at "
+                + (mc.currentScreen == null ? "none" : mc.currentScreen.getClass().getName()));
+        }
+        screen = (GuiContainer) mc.currentScreen;
+        if (!registered) {
+            GuiContainerManager.addObjectHandler(this);
+            registered = true;
+        }
+    }
+
+    /** Puts everything back: no stack, the real keys and mouse, NEI's handlers, and the screen that was open. */
+    void close() {
+        stack = null;
+        release();
+        mouseBack();
+        if (registered) {
+            GuiContainerManager.objectHandlers.remove(this);
+            registered = false;
+        }
+        // Only when the screen this opened is still up; a screen another mod or the player opened since stays.
+        if (opened && mc.currentScreen == shown) mc.displayGuiScreen(previous);
+        opened = false;
+        shown = null;
+        screen = null;
+        previous = null;
+    }
+
+    GuiContainer screen() {
+        return screen;
+    }
+
+    /** The stack under the mouse from now on; {@code null} for none. */
+    void over(ItemStack s) {
+        stack = s;
+    }
+
+    /** Rests the mouse on the first hotbar slot; the game works out its own coordinates from the fields set here. */
+    void aim() {
+        if (screen == null) return;
+        try {
+            if (mouse[0] == null || mouse[1] == null) throw new IllegalStateException("no Mouse.x and Mouse.y fields");
+            Slot slot = null;
+            for (Object o : screen.inventorySlots.inventorySlots) {
+                Slot s = (Slot) o;
+                if (s.inventory == mc.thePlayer.inventory && s.getSlotIndex() == 0) {
+                    slot = s;
+                    break;
+                }
+            }
+            if (slot == null) throw new IllegalStateException("no hotbar slot on " + screen.getClass().getName());
+            int gx = Reflect.getInt(Reflect.field(GuiContainer.class, "guiLeft", "field_147003_i"), screen)
+                + slot.xDisplayPosition + 8;
+            int gy = Reflect.getInt(Reflect.field(GuiContainer.class, "guiTop", "field_147009_r"), screen)
+                + slot.yDisplayPosition + 8;
+            ScaledResolution res = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+            int sw = res.getScaledWidth(), sh = res.getScaledHeight();
+            // The inverse of the game's mouse-to-screen conversion, landing in the middle of a screen pixel.
+            int x = (gx * mc.displayWidth + mc.displayWidth / 2) / sw;
+            int y = ((sh - 1 - gy) * mc.displayHeight + mc.displayHeight / 2) / sh;
+            if (!mouseMoved) {
+                for (int i = 0; i < mouse.length; i++) if (mouse[i] != null) mouseBefore[i] = mouse[i].getInt(null);
+                mouseMoved = true;
+            }
+            for (int i = 0; i < mouse.length; i++) if (mouse[i] != null) mouse[i].setInt(null, i % 2 == 0 ? x : y);
+        } catch (Throwable t) {
+            Capture.rethrowFatal(t);
+            if (!aimFailed) {
+                aimFailed = true;
+                Run.LOG.warn("almanac: tooltips cannot rest the mouse on a slot; NEI handlers that look at the mouse "
+                    + "read it where it is", t);
+            }
+        }
+    }
+
+    /** Where the mouse is in the screen's own units, worked out as the game does it. */
+    int mouseX() {
+        ScaledResolution res = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        return Mouse.getX() * res.getScaledWidth() / mc.displayWidth;
+    }
+
+    int mouseY() {
+        ScaledResolution res = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        return res.getScaledHeight() - Mouse.getY() * res.getScaledHeight() / mc.displayHeight - 1;
+    }
+
+    void mouseBack() {
+        if (!mouseMoved) return;
+        mouseMoved = false;
+        try {
+            for (int i = 0; i < mouse.length; i++) if (mouse[i] != null) mouse[i].setInt(null, mouseBefore[i]);
+        } catch (Throwable t) {
+            Capture.rethrowFatal(t);
+            Run.LOG.error("almanac: tooltips cannot put the mouse position back", t);
+        }
+    }
+
+    /**
+     * From now on exactly these keys (LWJGL key codes) are held, whatever the real keyboard does.
+     *
+     * @return whether they are; the first failure is logged
+     */
+    boolean hold(int... held) {
+        try {
+            if (sdlKeys != null) {
+                if (!sdlSwapped) {
+                    sdlBefore = sdlKeys.get(null);
+                    sdlSwapped = true;
+                }
+                int size = sdlBefore instanceof ByteBuffer ? Math.max(512, ((ByteBuffer) sdlBefore).limit()) : 512;
+                if (pretend == null || pretend.capacity() < size) pretend = ByteBuffer.allocate(size);
+                for (int i = 0; i < pretend.capacity(); i++) pretend.put(i, (byte) 0);
+                for (int key : held) {
+                    int at = ((Integer) sdlScancode.invoke(null, Integer.valueOf(key))).intValue();
+                    if (at > 0 && at < size) pretend.put(at, (byte) 1);
+                }
+                sdlKeys.set(null, pretend);
+                return true;
+            }
+            if (lwjglKeys != null) {
+                if (lwjglBefore == null) {
+                    lwjglBefore = new byte[lwjglKeys.capacity()];
+                    for (int i = 0; i < lwjglBefore.length; i++) lwjglBefore[i] = lwjglKeys.get(i);
+                }
+                for (int i = 0; i < lwjglKeys.capacity(); i++) lwjglKeys.put(i, (byte) 0);
+                for (int key : held) if (key > 0 && key < lwjglKeys.capacity()) lwjglKeys.put(key, (byte) 1);
+                return true;
+            }
+            // Nothing to swap: holding no key is what the real keyboard does in an unattended client.
+            return held.length == 0;
+        } catch (Throwable t) {
+            Capture.rethrowFatal(t);
+            if (!holdFailed) {
+                holdFailed = true;
+                Run.LOG.error("almanac: tooltips cannot hold a key", t);
+            }
+            return false;
+        }
+    }
+
+    /** Hands the keyboard back to the real keys. */
+    void release() {
+        try {
+            if (sdlSwapped) {
+                sdlKeys.set(null, sdlBefore);
+                sdlSwapped = false;
+                sdlBefore = null;
+            }
+            if (lwjglBefore != null) {
+                for (int i = 0; i < lwjglBefore.length; i++) lwjglKeys.put(i, lwjglBefore[i]);
+                lwjglBefore = null;
+            }
+        } catch (Throwable t) {
+            Capture.rethrowFatal(t);
+            Run.LOG.error("almanac: tooltips cannot put the keyboard state back", t);
+        }
+    }
+
+    /**
+     * Whether holding keys this way is what the game sees: Shift and Ctrl read as held while they are, and not after.
+     *
+     * @return {@code null} when it works, otherwise why not
+     */
+    String keysFail() {
+        if (noKeys != null) return noKeys;
+        try {
+            if (!hold(Keyboard.KEY_LSHIFT)) return "holding Shift threw";
+            boolean shift = GuiScreen.isShiftKeyDown() && !GuiScreen.isCtrlKeyDown();
+            if (!hold(Capture.CTRL)) return "holding Ctrl threw";
+            boolean ctrl = GuiScreen.isCtrlKeyDown() && !GuiScreen.isShiftKeyDown();
+            if (!hold()) return "letting go of every key threw";
+            boolean none = !GuiScreen.isShiftKeyDown() && !GuiScreen.isCtrlKeyDown();
+            if (shift && ctrl && none) return null;
+            return "the game did not see the held keys (Shift " + shift + ", Ctrl " + ctrl + ", none " + none + ")";
+        } catch (Throwable t) {
+            Capture.rethrowFatal(t);
+            return "reading the held keys threw " + t;
+        } finally {
+            release();
+        }
+    }
+
+    // ---- what NEI asks its object handlers --------------------------------------------------------------------
+
+    @Override
+    public void guiTick(GuiContainer gui) {}
+
+    @Override
+    public void refresh(GuiContainer gui) {}
+
+    @Override
+    public void load(GuiContainer gui) {}
+
+    @Override
+    public ItemStack getStackUnderMouse(GuiContainer gui, int mousex, int mousey) {
+        return gui == screen ? stack : null;
+    }
+
+    @Override
+    public boolean objectUnderMouse(GuiContainer gui, int mousex, int mousey) {
+        return false;
+    }
+
+    @Override
+    public boolean shouldShowTooltip(GuiContainer gui) {
+        return true;
+    }
+}

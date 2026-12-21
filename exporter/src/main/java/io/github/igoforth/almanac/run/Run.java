@@ -26,6 +26,7 @@ import cpw.mods.fml.relauncher.Side;
 import io.github.igoforth.almanac.out.Json;
 import io.github.igoforth.almanac.out.JsonlSink;
 import io.github.igoforth.almanac.out.LimitReached;
+import io.github.igoforth.almanac.server.Chisel;
 import io.github.igoforth.almanac.server.Crafting;
 import io.github.igoforth.almanac.server.Fluids;
 import io.github.igoforth.almanac.server.GregtechMaps;
@@ -42,7 +43,8 @@ import io.github.igoforth.almanac.server.Smelting;
  * <li>{@code almanac.limit.<id>}: seconds after which that collector stops and reports {@code partial}.</li>
  * </ul>
  * The server writes {@code ready} on {@code FMLServerStartedEvent}, runs its collectors on a non-daemon worker
- * thread, then writes {@code run.json} and finally {@code done}, and keeps running for the client.
+ * thread, then writes {@code run.json} and finally {@code done}, and keeps running for the client. The client's
+ * driver ({@code client.ClientDriver}) does the same once NEI is ready, then closes the game.
  */
 public final class Run {
 
@@ -61,6 +63,10 @@ public final class Run {
     private final File jar;
     private final Set<String> only;
     private final AtomicBoolean started = new AtomicBoolean();
+    /** The run's language, {@code run.json}'s {@code lang}: en_US on the server, the game's on the client. */
+    private volatile String lang = "en_US";
+    /** Why the run as a whole failed, when something outside a collector went wrong. */
+    private volatile String failure;
 
     Run(File out, String release, String tree, File jar, Set<String> only) {
         this.out = out;
@@ -99,7 +105,37 @@ public final class Run {
             new OreDict(),
             new GregtechMaps(),
             new Crafting(),
-            new Smelting());
+            new Smelting(),
+            new Chisel());
+    }
+
+    public File out() {
+        return out;
+    }
+
+    public void lang(String lang) {
+        this.lang = lang;
+    }
+
+    public String lang() {
+        return lang;
+    }
+
+    /** Marks the whole run failed; {@code run.json} says {@code status: "failed"} and the log says why. */
+    public void fail(String reason) {
+        LOG.error("almanac: the run fails: {}", reason);
+        failure = reason;
+    }
+
+    /** Writes an empty marker file such as {@code ready} into the side's directory. */
+    public void marker(String name) throws IOException {
+        Files.createDirectories(out.toPath());
+        Files.write(new File(out, name).toPath(), new byte[0]);
+    }
+
+    /** Whether {@code almanac.only} lets this collector run. */
+    public boolean wanted(String id) {
+        return only == null || only.contains(id);
     }
 
     /** Writes {@code ready} and starts the server collectors on a non-daemon worker thread. */
@@ -134,15 +170,24 @@ public final class Run {
      * when something fails, so the harness never waits for a side that has stopped. {@code null} collectors (they
      * could not be set up) make a failed run.
      */
-    void side(Side side, List<Collector> collectors) {
+    public void side(Side side, List<Collector> collectors) {
+        side(side, collectors, null);
+    }
+
+    /**
+     * As {@link #side(Side, List)}, with {@code last} run after the collectors and before {@code run.json}, for work
+     * that must be finished before the side counts (closing an output several collectors share). If it throws, the
+     * run fails.
+     */
+    public void side(Side side, List<Collector> collectors, Runnable last) {
         String startedAt = now();
         List<Report> reports = new ArrayList<Report>();
         boolean ok = collectors != null;
         if (collectors == null) collectors = new ArrayList<Collector>();
         try {
             for (Collector c : collectors) {
-                if (c.side() != side || (only != null && !only.contains(c.id()))) continue;
-                Report report = collect(c, out, limitSeconds(c.id()));
+                if (c.side() != side || !wanted(c.id())) continue;
+                Report report = collect(c, out, c.limitedByRun() ? limitSeconds(c.id()) : -1);
                 LOG.info(
                     "almanac: {} {} with {} rows in {} ms {}",
                     report.id,
@@ -156,6 +201,15 @@ public final class Run {
             ok = false;
             LOG.error("almanac: the {} run stopped", side, t);
         }
+        if (last != null) {
+            try {
+                last.run();
+            } catch (Throwable t) {
+                LOG.error("almanac: finishing the {} run failed", side, t);
+                fail("finishing the " + (side == Side.SERVER ? "server" : "client") + " run threw " + t);
+            }
+        }
+        if (failure != null) ok = false;
         if (release == null || release.isEmpty() || tree == null || tree.isEmpty()) {
             ok = false;
             LOG.error("almanac: almanac.release and almanac.exporterTree must both be set; run.json says \"unset\"");
@@ -190,7 +244,7 @@ public final class Run {
             .put("format", Integer.valueOf(FORMAT))
             .put("exporter", Json.obj().put("tree", orUnset(tree)).put("jarSha256", jarSha256))
             .put("java", System.getProperty("java.version"))
-            .put("lang", "en_US")
+            .put("lang", lang)
             .put("release", orUnset(release))
             .put("startedAt", startedAt)
             .put("finishedAt", finishedAt)
@@ -228,7 +282,7 @@ public final class Run {
     }
 
     /**
-     * Runs one collector into {@code <dir>/<id>.jsonl.gz} and decides its status. Nothing it throws escapes, so a
+     * Runs one collector into {@code <dir>/<file>.jsonl.gz} and decides its status. Nothing it throws escapes, so a
      * failed collector leaves the others running.
      *
      * @param limitSeconds the time limit, or a negative number for none
@@ -253,7 +307,7 @@ public final class Run {
         String limitNote = "stopped at its time limit of " + seconds(limitSeconds) + " s (almanac.limit." + id + ")";
         JsonlSink sink;
         try {
-            sink = new JsonlSink(dir, id, deadline, limitNote);
+            sink = new JsonlSink(dir, c.file(), deadline, limitNote);
         } catch (Throwable t) {
             LOG.error("almanac: cannot open the output of {}", id, t);
             notes.add(threw(t));
@@ -288,7 +342,7 @@ public final class Run {
         return new Report(id, status, sink.rows(), millisSince(start), all);
     }
 
-    static double limitSeconds(String id) {
+    public static double limitSeconds(String id) {
         String value = System.getProperty("almanac.limit." + id);
         if (value == null) return -1;
         try {
