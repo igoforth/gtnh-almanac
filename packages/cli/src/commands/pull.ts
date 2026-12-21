@@ -3,6 +3,7 @@ import { pullFile } from "../publish.ts";
 
 export interface PullOptions {
 	out: string;
+	images?: boolean;
 	changes?: boolean;
 }
 
@@ -22,6 +23,14 @@ export async function runPull(release: string, o: PullOptions): Promise<void> {
 	console.log(
 		`${release}: build ${entry.buildKey?.slice(0, 16)}, schema ${entry.schema} -> ${o.out}`,
 	);
+	if (o.images) {
+		const images = entry.files?.["images.sqlite"];
+		if (images === undefined)
+			throw new Error(`${release} has no images.sqlite`);
+		const path = o.out.replace(/(\.sqlite)?$/, ".images.sqlite");
+		await pullFile(store, images, path);
+		console.log(`  images -> ${path}`);
+	}
 	const changes = entry.files?.["changes.sqlite"];
 	if (o.changes) {
 		if (changes === undefined)

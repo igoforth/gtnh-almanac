@@ -52,6 +52,8 @@ export interface ExportOptions {
 
 const seconds = (ms: number | null) =>
 	ms === null ? "-" : `${(ms / 1000).toFixed(0)} s`;
+const gib = (kib: number | null) =>
+	kib === null ? "-" : `${(kib / 2 ** 20).toFixed(2)} GiB`;
 const runner = () =>
 	process.env.GITHUB_ACTIONS === "true"
 		? `github-hosted ${process.env.ImageOS ?? "runner"}`
@@ -129,23 +131,25 @@ export async function runExport(id: string, o: ExportOptions): Promise<void> {
 			log: console.log,
 			mirror: storeMirror(store, release.id),
 		});
-		const log = await compress(join(logsDir, "server.log"));
-		await store.upload(
-			layout.logs(
-				release.id,
-				keys.gameKey,
-				Number(process.env.GITHUB_RUN_ATTEMPT ?? 1),
-				"server.log.zst",
-			),
-			log.path,
-		);
-		const run = raw.Run.safeParse(
-			JSON.parse(
-				await readFile(join(rawDir, "server", "run.json"), "utf8").catch(
-					() => "null",
+		const attempt = Number(process.env.GITHUB_RUN_ATTEMPT ?? 1);
+		for (const side of game.client === null
+			? (["server"] as const)
+			: (["server", "client"] as const)) {
+			const log = await compress(join(logsDir, `${side}.log`));
+			await store.upload(
+				layout.logs(release.id, keys.gameKey, attempt, `${side}.log.zst`),
+				log.path,
+			);
+		}
+		const readRun = async (side: "server" | "client") =>
+			raw.Run.safeParse(
+				JSON.parse(
+					await readFile(join(rawDir, side, "run.json"), "utf8").catch(
+						() => "null",
+					),
 				),
-			),
-		);
+			);
+		const run = await readRun("server");
 		if (
 			game.server.status !== "ok" ||
 			!run.success ||
@@ -153,6 +157,18 @@ export async function runExport(id: string, o: ExportOptions): Promise<void> {
 		) {
 			problems.push(
 				`server: ${game.server.reason ?? "run.json is missing, invalid or failed"}`,
+			);
+			return finish(release.id, outcome, game, null, [], problems);
+		}
+		const clientRun = await readRun("client");
+		if (
+			game.client === null ||
+			game.client.status !== "ok" ||
+			!clientRun.success ||
+			clientRun.data.status !== "ok"
+		) {
+			problems.push(
+				`client: ${game.client?.reason ?? "run.json is missing, invalid or failed"}`,
 			);
 			return finish(release.id, outcome, game, null, [], problems);
 		}
@@ -217,10 +233,14 @@ export async function runExport(id: string, o: ExportOptions): Promise<void> {
 		report,
 		keys: await readKeys(join(buildDir, "keys.jsonl.zst")),
 		dbPath: join(buildDir, "data.sqlite"),
+		...(report.images === undefined
+			? {}
+			: { imagesPath: join(buildDir, report.images.file) }),
 	};
+	const same = pointer === null ? null : await loadBaseline(store, pointer);
 	const gates = runGates({
 		candidate,
-		same: pointer === null ? null : await loadBaseline(store, pointer),
+		same,
 		previous: await loadPrevious(store, releases, release),
 		acknowledged,
 	});
@@ -232,6 +252,10 @@ export async function runExport(id: string, o: ExportOptions): Promise<void> {
 		acknowledgementsHash: acknowledgementsHash(acknowledged, release.id),
 	};
 	const data = await compress(join(buildDir, "data.sqlite"));
+	const images =
+		report.images === undefined
+			? null
+			: await compress(join(buildDir, report.images.file));
 	const keysFile = join(buildDir, "keys.jsonl.zst");
 
 	if (!passed(gates)) {
@@ -246,6 +270,15 @@ export async function runExport(id: string, o: ExportOptions): Promise<void> {
 				sha256: "",
 				size: 0,
 			},
+			...(images === null
+				? {}
+				: {
+						"images.sqlite": await uploadFile(
+							store,
+							layout.rejected(release.id, keys.buildKey, "images.sqlite.zst"),
+							images,
+						),
+					}),
 		};
 		await store.upload(files["keys.jsonl"].key, keysFile);
 		await store.put(
@@ -268,13 +301,31 @@ export async function runExport(id: string, o: ExportOptions): Promise<void> {
 					layout.db(release.id, keys.buildKey, "data.sqlite.zst"),
 					data,
 				);
+	// images.sqlite has its own content hash: reuse the stored copy when that is unchanged too.
+	const sameImages =
+		same?.report.images?.contentHash !== undefined &&
+		same.report.images.contentHash === report.images?.contentHash;
+	const imagesFile =
+		images === null
+			? undefined
+			: sameImages && pointer?.files["images.sqlite"] !== undefined
+				? pointer.files["images.sqlite"]
+				: await uploadFile(
+						store,
+						layout.db(release.id, keys.buildKey, "images.sqlite.zst"),
+						images,
+					);
+	const files = {
+		"data.sqlite": dataFile,
+		...(imagesFile === undefined ? {} : { "images.sqlite": imagesFile }),
+	};
 	await store.upload(
 		layout.db(release.id, keys.buildKey, "keys.jsonl.zst"),
 		keysFile,
 	);
 	await store.put(
 		layout.db(release.id, keys.buildKey, "report.json"),
-		`${JSON.stringify({ ...published, files: { "data.sqlite": dataFile } }, null, 2)}\n`,
+		`${JSON.stringify({ ...published, files }, null, 2)}\n`,
 	);
 	const next: Pointer = {
 		release: release.id,
@@ -284,7 +335,7 @@ export async function runExport(id: string, o: ExportOptions): Promise<void> {
 		staticKey: keys.staticKey,
 		contentHash: published.contentHash,
 		tableHashes: published.tableHashes,
-		files: { "data.sqlite": dataFile },
+		files,
 		commit: await headCommit(),
 		builtAt: new Date().toISOString(),
 		runner: runner(),
@@ -320,8 +371,17 @@ async function finish(
 			: [
 					`| server boot | ${seconds(game.server.bootMs)} |`,
 					`| server collectors | ${seconds(game.server.exportMs)} |`,
-					`| server peak RSS | ${game.server.peakRssKiB === null ? "-" : `${(game.server.peakRssKiB / 2 ** 20).toFixed(2)} GiB`} |`,
-					`| attempts | ${game.server.attempts} |`,
+					`| server peak RSS | ${gib(game.server.peakRssKiB)} |`,
+					`| server attempts | ${game.server.attempts} |`,
+					...(game.client === null
+						? []
+						: [
+								`| client runtime and setup | ${seconds(game.client.prepareMs)} |`,
+								`| client boot to NEI ready | ${seconds(game.client.bootMs)} |`,
+								`| client collectors | ${seconds(game.client.exportMs)} |`,
+								`| client peak RSS | ${gib(game.client.peakRssKiB)} |`,
+								`| client attempts | ${game.client.attempts} (${game.client.display}) |`,
+							]),
 				]),
 		...(report === null
 			? []

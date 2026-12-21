@@ -153,6 +153,7 @@ program
 	)
 	.argument("<release>", "release id")
 	.requiredOption("--out <path>", "where to write data.sqlite")
+	.option("--images", "also pull images.sqlite")
 	.option("--changes", "also pull changes.sqlite against the previous release")
 	.action(runPull);
 

@@ -25,7 +25,20 @@ export async function unpack(
 	await rm(dest, { recursive: true, force: true });
 	await mkdir(dest, { recursive: true });
 
-	// yauzl rejects absolute paths and `..` segments in entry names, so nothing lands outside `dest`.
+	await extractZip(zipPath, dest);
+	await writeFile(marker, sha256);
+	return true;
+}
+
+/**
+ * Extracts a zip into `dest`, keeping the entries `keep` accepts (all by default) and their executable bits.
+ * yauzl rejects absolute paths and `..` segments in entry names, so nothing lands outside `dest`.
+ */
+export async function extractZip(
+	zipPath: string,
+	dest: string,
+	keep: (name: string) => boolean = () => true,
+): Promise<void> {
 	const zip = await new Promise<yauzl.ZipFile>((resolve, reject) =>
 		yauzl.open(
 			zipPath,
@@ -38,6 +51,10 @@ export async function unpack(
 		zip.on("end", resolve);
 		zip.on("entry", (entry: yauzl.Entry) => {
 			const target = join(dest, entry.fileName);
+			if (!keep(entry.fileName)) {
+				zip.readEntry();
+				return;
+			}
 			if (entry.fileName.endsWith("/")) {
 				mkdir(target, { recursive: true }).then(() => zip.readEntry(), reject);
 				return;
@@ -54,8 +71,6 @@ export async function unpack(
 		zip.readEntry();
 	});
 	zip.close();
-	await writeFile(marker, sha256);
-	return true;
 }
 
 /** The directory under `root` (depth ≤ 2) that holds `file`, e.g. the server root with `startserver-java9.sh`. */

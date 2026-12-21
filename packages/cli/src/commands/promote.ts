@@ -7,6 +7,7 @@ import {
 	openStore,
 	type Pointer,
 	readPointer,
+	type StoredFile,
 	writePointer,
 } from "@gtnh-almanac/store";
 import { KEEP_PREVIOUS, type PublishedReport } from "../publish.ts";
@@ -69,7 +70,16 @@ export async function runPromote(
 		const dataKey = layout.db(release.id, buildKey, "data.sqlite.zst");
 		await copy(data.key, dataKey);
 		await copy(keys.key, layout.db(release.id, buildKey, "keys.jsonl.zst"));
-		report = { ...report, files: { "data.sqlite": { ...data, key: dataKey } } };
+		const images = report.files?.["images.sqlite"];
+		const promotedFiles: Record<string, StoredFile> = {
+			"data.sqlite": { ...data, key: dataKey },
+		};
+		if (images !== undefined) {
+			const imagesKey = layout.db(release.id, buildKey, "images.sqlite.zst");
+			await copy(images.key, imagesKey);
+			promotedFiles["images.sqlite"] = { ...images, key: imagesKey };
+		}
+		report = { ...report, files: promotedFiles };
 		await store.put(
 			layout.db(release.id, buildKey, "report.json"),
 			`${JSON.stringify(report, null, 2)}\n`,
@@ -105,7 +115,11 @@ export async function runPromote(
 		staticKey: report.runKeys.staticKey,
 		contentHash: report.contentHash,
 		tableHashes: report.tableHashes,
-		files: { "data.sqlite": data },
+		files: Object.fromEntries(
+			Object.entries(report.files ?? {}).filter(
+				([name]) => name !== "keys.jsonl",
+			),
+		),
 		commit: await headCommit(),
 		builtAt: new Date().toISOString(),
 		runner: "promote",

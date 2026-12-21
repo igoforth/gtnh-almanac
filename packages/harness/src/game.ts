@@ -3,10 +3,11 @@ import { readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { Overrides, Release } from "@gtnh-almanac/catalog";
+import { type ClientResult, prepareClient, runClient } from "./client.ts";
 import { fetchPack, type Log, type Mirror } from "./fetch.ts";
 import { resolveJava } from "./jdk.ts";
 import { cacheDir, workDir } from "./paths.ts";
-import { runServer, type ServerResult } from "./server.ts";
+import { type ServerResult, startServer } from "./server.ts";
 import { findRoot, unpack } from "./unpack.ts";
 
 const run = promisify(execFile);
@@ -55,33 +56,68 @@ export async function prepareSide(
 	return { root, sha256: pack.sha256, size: pack.size };
 }
 
+export type Side = "server" | "client";
+
 export interface GameOptions {
 	release: Release;
 	overrides: Overrides;
-	/** The raw directory for this run; the server writes `<raw>/server`. */
+	/** The raw directory for this run; the server writes `<raw>/server`, the client `<raw>/client`. */
 	rawDir: string;
 	logsDir: string;
 	exporterJar: string;
 	log: Log;
 	/** Packs from the store's mirror before upstream (DESIGN §11.1). */
 	mirror?: Mirror;
+	/** The sides to export, by default both. The client joins the server, so it needs the server side too. */
+	sides?: readonly Side[];
 }
 
 export interface GameReport {
 	release: string;
 	jdk: number;
 	server: PreparedSide & ServerResult;
+	/** Null when the client was not asked for, or the server failed before it could join. */
+	client: (PreparedSide & ClientResult) | null;
 	exporterTree: string;
 }
 
-/** The game stage for the server side (M3): boot, run the server collectors, stop. */
+/**
+ * The game stage (DESIGN §3): the server boots and runs its collectors (`ready`, then `done`) and stays up; the
+ * client joins it, waits for NEI (`ready`) and runs its collectors (`done`); then the server stops. Both packs and
+ * the client's runtime are prepared before the server boots.
+ */
 export async function runGame(o: GameOptions): Promise<GameReport> {
+	const sides = o.sides ?? ["server", "client"];
+	if (!sides.includes("server"))
+		throw new Error(
+			"the client joins the server, so a client run needs the server side as well",
+		);
 	const server = await prepareSide(o.release, "server", o.log, o.mirror);
+	const clientPack = sides.includes("client")
+		? await prepareSide(o.release, "client", o.log, o.mirror)
+		: null;
 	const java = await resolveJava(o.release.jdk, cacheDir(), o.log);
 	const exporterTree = await gitTree("exporter/src/main").catch(
 		() => "uncommitted",
 	);
-	const result = await runServer({
+	const client =
+		clientPack === null
+			? null
+			: await prepareClient({
+					root: clientPack.root,
+					java,
+					jdk: o.release.jdk,
+					exporterJar: o.exporterJar,
+					out: resolve(o.rawDir, "client"),
+					release: o.release.id,
+					exporterTree,
+					disabled: o.overrides.disableMods,
+					cache: cacheDir(),
+					logPath: join(o.logsDir, "client.log"),
+					log: o.log,
+				});
+
+	const running = await startServer({
 		root: server.root,
 		java,
 		jdk: o.release.jdk,
@@ -93,10 +129,26 @@ export async function runGame(o: GameOptions): Promise<GameReport> {
 		logPath: join(o.logsDir, "server.log"),
 		log: o.log,
 	});
+	let clientResult: ClientResult | null = null;
+	try {
+		if (running.result.status === "ok" && client !== null)
+			clientResult = await runClient(
+				client,
+				`127.0.0.1:${running.result.port}`,
+				running.lost,
+			);
+	} finally {
+		await running.stop();
+	}
+
 	const report: GameReport = {
 		release: o.release.id,
 		jdk: o.release.jdk,
-		server: { ...server, ...result },
+		server: { ...server, ...running.result },
+		client:
+			clientPack === null || clientResult === null
+				? null
+				: { ...clientPack, ...clientResult },
 		exporterTree,
 	};
 	await writeFile(

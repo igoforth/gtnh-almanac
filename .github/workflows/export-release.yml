@@ -47,6 +47,9 @@ jobs:
           distribution: temurin
           java-version: ${{ inputs.jdk }}
       - if: steps.game.outputs.needed == 'true'
+        name: Install Xvfb and Mesa for the client
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb xauth libgl1-mesa-dri libegl1 libegl-mesa0
+      - if: steps.game.outputs.needed == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: exporter

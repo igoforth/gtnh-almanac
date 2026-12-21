@@ -216,7 +216,7 @@ describe("publish, reject, index (DESIGN §18 M4)", () => {
 
 	it("pulls the published database, verified and decompressed", async () => {
 		const out = join(root, "pulled", "gtnh-2.9.3.sqlite");
-		await runPull(release.id, { out });
+		await runPull(release.id, { out, images: true });
 		const db = new DatabaseSync(out, { readOnly: true });
 		expect({ ...db.prepare("PRAGMA application_id").get() }).toEqual({
 			application_id: 1196707400,
@@ -228,6 +228,20 @@ describe("publish, reject, index (DESIGN §18 M4)", () => {
 			),
 		).toBeGreaterThan(0);
 		db.close();
+		const images = new DatabaseSync(
+			out.replace(/\.sqlite$/, ".images.sqlite"),
+			{ readOnly: true },
+		);
+		expect(
+			Number(
+				(
+					images.prepare("SELECT count(*) AS n FROM icons").get() as {
+						n: number;
+					}
+				).n,
+			),
+		).toBeGreaterThan(0);
+		images.close();
 	});
 
 	it("promotes the rejected build with a reason, writing its acknowledgements", async () => {
