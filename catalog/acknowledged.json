@@ -117,5 +117,320 @@
     "subject": "minecraft:crafting",
     "reason": "First build with the client side: NEI-listed NBT stacks become stack subjects (DESIGN §6.1), so recipes using them get new keys against the server-only baseline. Checked 2026-12-21: the same server raw gives the old keys only when the client side is absent.",
     "untilBuildKey": "1c85ebb2c72bddf9a029b9233510322620bc5db8afe33cbb8a2cd416778303e3"
+  },
+  {
+    "release": "2.8.0",
+    "gate": "G7",
+    "subject": "nei:etfuturum.blastfurnace/ganymedes01.etfuturum.compat.nei.BlastFurnaceRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "854a6711ba9c51693757b708fc6600a57fffce7de350f0c28a2fba9845f3a43b"
+  },
+  {
+    "release": "2.8.0",
+    "gate": "G7",
+    "subject": "nei:etfuturum.smoker/ganymedes01.etfuturum.compat.nei.SmokerRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "854a6711ba9c51693757b708fc6600a57fffce7de350f0c28a2fba9845f3a43b"
+  },
+  {
+    "release": "2.8.0",
+    "gate": "G7",
+    "subject": "nei:fuel/codechicken.nei.recipe.FuelRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "854a6711ba9c51693757b708fc6600a57fffce7de350f0c28a2fba9845f3a43b"
+  },
+  {
+    "release": "2.8.0",
+    "gate": "G7",
+    "subject": "nei:tonius.neiintegration.mods.railcraft.RecipeHandlerBlastFurnace",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "854a6711ba9c51693757b708fc6600a57fffce7de350f0c28a2fba9845f3a43b"
+  },
+  {
+    "release": "2.8.0",
+    "gate": "G7",
+    "subject": "nei:witchery_cooking/alkalus.main.nei.NEI_Handler_Oven",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "854a6711ba9c51693757b708fc6600a57fffce7de350f0c28a2fba9845f3a43b"
+  },
+  {
+    "release": "2.8.1",
+    "gate": "G7",
+    "subject": "nei:etfuturum.blastfurnace/ganymedes01.etfuturum.compat.nei.BlastFurnaceRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "4c6625fe42a5da01cabb00665b359e04e479a9a77d361b6db0304986c4a867a6"
+  },
+  {
+    "release": "2.8.1",
+    "gate": "G7",
+    "subject": "nei:etfuturum.smoker/ganymedes01.etfuturum.compat.nei.SmokerRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "4c6625fe42a5da01cabb00665b359e04e479a9a77d361b6db0304986c4a867a6"
+  },
+  {
+    "release": "2.8.1",
+    "gate": "G7",
+    "subject": "nei:fuel/codechicken.nei.recipe.FuelRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "4c6625fe42a5da01cabb00665b359e04e479a9a77d361b6db0304986c4a867a6"
+  },
+  {
+    "release": "2.8.1",
+    "gate": "G7",
+    "subject": "nei:tonius.neiintegration.mods.railcraft.RecipeHandlerBlastFurnace",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "4c6625fe42a5da01cabb00665b359e04e479a9a77d361b6db0304986c4a867a6"
+  },
+  {
+    "release": "2.8.1",
+    "gate": "G7",
+    "subject": "nei:witchery_cooking/alkalus.main.nei.NEI_Handler_Oven",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "4c6625fe42a5da01cabb00665b359e04e479a9a77d361b6db0304986c4a867a6"
+  },
+  {
+    "release": "2.8.2",
+    "gate": "G7",
+    "subject": "nei:etfuturum.blastfurnace/ganymedes01.etfuturum.compat.nei.BlastFurnaceRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "c87fb0ef05e5de0b23472b0d7b613b39d16af07ce3fde954599aeed6fc1cfc84"
+  },
+  {
+    "release": "2.8.2",
+    "gate": "G7",
+    "subject": "nei:etfuturum.smoker/ganymedes01.etfuturum.compat.nei.SmokerRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "c87fb0ef05e5de0b23472b0d7b613b39d16af07ce3fde954599aeed6fc1cfc84"
+  },
+  {
+    "release": "2.8.2",
+    "gate": "G7",
+    "subject": "nei:fuel/codechicken.nei.recipe.FuelRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "c87fb0ef05e5de0b23472b0d7b613b39d16af07ce3fde954599aeed6fc1cfc84"
+  },
+  {
+    "release": "2.8.2",
+    "gate": "G7",
+    "subject": "nei:tonius.neiintegration.mods.railcraft.RecipeHandlerBlastFurnace",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "c87fb0ef05e5de0b23472b0d7b613b39d16af07ce3fde954599aeed6fc1cfc84"
+  },
+  {
+    "release": "2.8.2",
+    "gate": "G7",
+    "subject": "nei:witchery_cooking/alkalus.main.nei.NEI_Handler_Oven",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "c87fb0ef05e5de0b23472b0d7b613b39d16af07ce3fde954599aeed6fc1cfc84"
+  },
+  {
+    "release": "2.8.3",
+    "gate": "G7",
+    "subject": "nei:etfuturum.blastfurnace/ganymedes01.etfuturum.compat.nei.BlastFurnaceRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e2cd66e3c1d3f1b998a68766b9885ce95cc8b4f0b28de2d71f0906b44c92f9ab"
+  },
+  {
+    "release": "2.8.3",
+    "gate": "G7",
+    "subject": "nei:etfuturum.smoker/ganymedes01.etfuturum.compat.nei.SmokerRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e2cd66e3c1d3f1b998a68766b9885ce95cc8b4f0b28de2d71f0906b44c92f9ab"
+  },
+  {
+    "release": "2.8.3",
+    "gate": "G7",
+    "subject": "nei:fuel/codechicken.nei.recipe.FuelRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e2cd66e3c1d3f1b998a68766b9885ce95cc8b4f0b28de2d71f0906b44c92f9ab"
+  },
+  {
+    "release": "2.8.3",
+    "gate": "G7",
+    "subject": "nei:tonius.neiintegration.mods.railcraft.RecipeHandlerBlastFurnace",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e2cd66e3c1d3f1b998a68766b9885ce95cc8b4f0b28de2d71f0906b44c92f9ab"
+  },
+  {
+    "release": "2.8.3",
+    "gate": "G7",
+    "subject": "nei:witchery_cooking/alkalus.main.nei.NEI_Handler_Oven",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "e2cd66e3c1d3f1b998a68766b9885ce95cc8b4f0b28de2d71f0906b44c92f9ab"
+  },
+  {
+    "release": "2.8.4",
+    "gate": "G7",
+    "subject": "nei:etfuturum.blastfurnace/ganymedes01.etfuturum.compat.nei.BlastFurnaceRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "61ef01cfecdbf28ed66495fb12be40ba2c5eeff9453a7b202643f4413d5f66b6"
+  },
+  {
+    "release": "2.8.4",
+    "gate": "G7",
+    "subject": "nei:etfuturum.smoker/ganymedes01.etfuturum.compat.nei.SmokerRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "61ef01cfecdbf28ed66495fb12be40ba2c5eeff9453a7b202643f4413d5f66b6"
+  },
+  {
+    "release": "2.8.4",
+    "gate": "G7",
+    "subject": "nei:fuel/codechicken.nei.recipe.FuelRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "61ef01cfecdbf28ed66495fb12be40ba2c5eeff9453a7b202643f4413d5f66b6"
+  },
+  {
+    "release": "2.8.4",
+    "gate": "G7",
+    "subject": "nei:tonius.neiintegration.mods.railcraft.RecipeHandlerBlastFurnace",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "61ef01cfecdbf28ed66495fb12be40ba2c5eeff9453a7b202643f4413d5f66b6"
+  },
+  {
+    "release": "2.8.4",
+    "gate": "G7",
+    "subject": "nei:witchery_cooking/alkalus.main.nei.NEI_Handler_Oven",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "61ef01cfecdbf28ed66495fb12be40ba2c5eeff9453a7b202643f4413d5f66b6"
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G7",
+    "subject": "nei:etfuturum.blastfurnace/ganymedes01.etfuturum.compat.nei.BlastFurnaceRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "fafa341ec4e800da26f20fc4265147ce111e386243dff41a44540ad27474e551"
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G7",
+    "subject": "nei:etfuturum.smoker/ganymedes01.etfuturum.compat.nei.SmokerRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "fafa341ec4e800da26f20fc4265147ce111e386243dff41a44540ad27474e551"
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G7",
+    "subject": "nei:fuel/codechicken.nei.recipe.FuelRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "fafa341ec4e800da26f20fc4265147ce111e386243dff41a44540ad27474e551"
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G7",
+    "subject": "nei:tonius.neiintegration.mods.railcraft.RecipeHandlerBlastFurnace",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "fafa341ec4e800da26f20fc4265147ce111e386243dff41a44540ad27474e551"
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G7",
+    "subject": "nei:witchery_cooking/alkalus.main.nei.NEI_Handler_Oven",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "fafa341ec4e800da26f20fc4265147ce111e386243dff41a44540ad27474e551"
+  },
+  {
+    "release": "2.9.1",
+    "gate": "G7",
+    "subject": "nei:etfuturum.blastfurnace/ganymedes01.etfuturum.compat.nei.BlastFurnaceRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "786ceb1554900839cdf150ace83317c01a1410a75ff6e5feb3636c2bd96776dd"
+  },
+  {
+    "release": "2.9.1",
+    "gate": "G7",
+    "subject": "nei:etfuturum.smoker/ganymedes01.etfuturum.compat.nei.SmokerRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "786ceb1554900839cdf150ace83317c01a1410a75ff6e5feb3636c2bd96776dd"
+  },
+  {
+    "release": "2.9.1",
+    "gate": "G7",
+    "subject": "nei:fuel/codechicken.nei.recipe.FuelRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "786ceb1554900839cdf150ace83317c01a1410a75ff6e5feb3636c2bd96776dd"
+  },
+  {
+    "release": "2.9.1",
+    "gate": "G7",
+    "subject": "nei:tonius.neiintegration.mods.railcraft.RecipeHandlerBlastFurnace",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "786ceb1554900839cdf150ace83317c01a1410a75ff6e5feb3636c2bd96776dd"
+  },
+  {
+    "release": "2.9.1",
+    "gate": "G7",
+    "subject": "nei:witchery_cooking/alkalus.main.nei.NEI_Handler_Oven",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "786ceb1554900839cdf150ace83317c01a1410a75ff6e5feb3636c2bd96776dd"
+  },
+  {
+    "release": "2.9.2",
+    "gate": "G7",
+    "subject": "nei:etfuturum.blastfurnace/ganymedes01.etfuturum.compat.nei.BlastFurnaceRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "910b8d6aafcc51528713851483797764f571cc6f3918b2492d85fa79a3dd2b1e"
+  },
+  {
+    "release": "2.9.2",
+    "gate": "G7",
+    "subject": "nei:etfuturum.smoker/ganymedes01.etfuturum.compat.nei.SmokerRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "910b8d6aafcc51528713851483797764f571cc6f3918b2492d85fa79a3dd2b1e"
+  },
+  {
+    "release": "2.9.2",
+    "gate": "G7",
+    "subject": "nei:fuel/codechicken.nei.recipe.FuelRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "910b8d6aafcc51528713851483797764f571cc6f3918b2492d85fa79a3dd2b1e"
+  },
+  {
+    "release": "2.9.2",
+    "gate": "G7",
+    "subject": "nei:tonius.neiintegration.mods.railcraft.RecipeHandlerBlastFurnace",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "910b8d6aafcc51528713851483797764f571cc6f3918b2492d85fa79a3dd2b1e"
+  },
+  {
+    "release": "2.9.2",
+    "gate": "G7",
+    "subject": "nei:witchery_cooking/alkalus.main.nei.NEI_Handler_Oven",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "910b8d6aafcc51528713851483797764f571cc6f3918b2492d85fa79a3dd2b1e"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "nei:etfuturum.blastfurnace/ganymedes01.etfuturum.compat.nei.BlastFurnaceRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "824df10d6e8cc590789adc445fe8f5b514f302547ba1621eb56ad814d218b51c"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "nei:etfuturum.smoker/ganymedes01.etfuturum.compat.nei.SmokerRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "824df10d6e8cc590789adc445fe8f5b514f302547ba1621eb56ad814d218b51c"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "nei:fuel/codechicken.nei.recipe.FuelRecipeHandler",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "824df10d6e8cc590789adc445fe8f5b514f302547ba1621eb56ad814d218b51c"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "nei:tonius.neiintegration.mods.railcraft.RecipeHandlerBlastFurnace",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "824df10d6e8cc590789adc445fe8f5b514f302547ba1621eb56ad814d218b51c"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "nei:witchery_cooking/alkalus.main.nei.NEI_Handler_Oven",
+    "reason": "The slot where this page shows a rotating example is left out (DESIGN §6.4), so its recipes get new keys once. Approved by the owner 2026-12-21; on 2.9.3 two separate captures then give identical keys for the page.",
+    "untilBuildKey": "824df10d6e8cc590789adc445fe8f5b514f302547ba1621eb56ad814d218b51c"
   }
 ]
