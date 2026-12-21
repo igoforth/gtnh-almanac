@@ -213,10 +213,18 @@ export async function runIndex(o: IndexOptions): Promise<void> {
 				rawGame.add(runKeys.gameKey);
 				rawStatic.add(runKeys.staticKey);
 			}
+			const entry = releases.find((r) => r.id === release);
+			const packs =
+				entry?.channel === "daily"
+					? [entry.server.sha256, entry.client.sha256].filter(
+							(sha) => sha !== null,
+						)
+					: undefined;
 			const deleted = await prune(store, release, {
 				rawGame: [...rawGame],
 				rawStatic: [...rawStatic],
 				builds,
+				...(packs === undefined ? {} : { packs }),
 			});
 			if (deleted.length > 0)
 				console.log(`pruned ${deleted.length} objects of ${release}`);

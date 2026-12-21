@@ -78,7 +78,7 @@ export const Release = z.strictObject({
 	/** Upstream's own spelling: the versions.json key. */
 	label: z.string().min(1),
 	/** `null` when the label is not a version. */
-	channel: z.enum(["stable", "beta"]).nullable(),
+	channel: z.enum(["stable", "beta", "daily"]).nullable(),
 	line: z.string().nullable(),
 	date: z.iso.date(),
 	maxJava: z.int().min(17),

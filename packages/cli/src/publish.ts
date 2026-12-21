@@ -113,12 +113,20 @@ export async function loadBaseline(
 
 /**
  * `previous_release` (DESIGN §15.3): for a stable, the nearest lower stable; for a beta/RC, the nearest lower
- * release of any channel. Labels that are not versions have none.
+ * release of any channel; for the rolling `daily`, the newest stable, so its changes show what the dev build adds
+ * since the last stable. Other labels that are not versions have none.
  */
 export function previousRelease(
 	releases: readonly Release[],
 	release: Release,
 ): Release | null {
+	if (release.channel === "daily")
+		return (
+			releases
+				.filter((r) => r.channel === "stable" && r.status === "active")
+				.sort(compareReleases)
+				.at(-1) ?? null
+		);
 	if (parseVersion(release.label) === null) return null;
 	const lower = releases
 		.filter(

@@ -54,7 +54,7 @@ export const IndexEntry = z.object({
 	release: Segment,
 	status: z.enum(INDEX_STATUSES),
 	reason: z.string().nullable(),
-	channel: z.enum(["stable", "beta"]).nullable(),
+	channel: z.enum(["stable", "beta", "daily"]).nullable(),
 	schema: z.int().min(0).nullable(),
 	buildKey: Segment.nullable(),
 	contentHash: Sha256.nullable(),

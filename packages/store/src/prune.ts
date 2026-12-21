@@ -10,6 +10,11 @@ export interface PruneKeep {
 	rawStatic: string[];
 	/** Build keys whose `db/<release>/<key>/` stays. */
 	builds: string[];
+	/**
+	 * Pack sha256s whose `packs/<release>/<sha256>.zip` stays. Given only for a rolling release (`daily`), whose
+	 * mirrored packs change week to week; a versioned release keeps every pack it mirrored.
+	 */
+	packs?: string[];
 }
 
 /**
@@ -36,6 +41,13 @@ export async function prune(
 		{ prefix: `db/${release}/`, keep: [...keep.builds, pointer?.buildKey] },
 	];
 	const stale: string[] = [];
+	if (keep.packs !== undefined) {
+		const kept = new Set(
+			keep.packs.map((sha) => `packs/${release}/${sha}.zip`),
+		);
+		for (const { key } of await store.list(`packs/${release}/`))
+			if (!kept.has(key)) stale.push(key);
+	}
 	for (const group of groups) {
 		const kept = new Set(group.keep);
 		for (const { key } of await store.list(group.prefix)) {

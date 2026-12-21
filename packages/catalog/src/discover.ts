@@ -89,6 +89,8 @@ export function discover({
 	}
 	const unlisted: string[] = [];
 	for (const record of existing) {
+		// The daily slot comes from GitHub, not versions.json (`discover --daily`); it passes through unchanged.
+		if (record.channel === "daily") continue;
 		if (sources.has(record.id)) continue;
 		unlisted.push(record.id);
 		sources.set(record.id, {
@@ -191,6 +193,7 @@ export function discover({
 	}
 
 	releases.sort(compareReleases);
+	releases.push(...existing.filter((r) => r.channel === "daily"));
 	const order = new Map(releases.map((r, i) => [r.id, i]));
 	const byOrder = (a: { id: string }, b: { id: string }) =>
 		(order.get(a.id) ?? 0) - (order.get(b.id) ?? 0);

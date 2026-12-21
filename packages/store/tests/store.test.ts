@@ -325,6 +325,27 @@ describe.each(["file", "r2", "cffs"] as const)("the %s backend", (name) => {
 		});
 	});
 
+	describe("prune of the rolling daily slot", () => {
+		it("keeps only the packs it is told to keep", async () => {
+			const r = "daily";
+			for (const sha of ["a", "b", "c"])
+				await store.put(layout.pack(r, hex(sha)), "x");
+			await store.put(layout.pack("2.9.3", hex("a")), "x");
+			const deleted = await prune(store, r, {
+				rawGame: [],
+				rawStatic: [],
+				builds: [],
+				packs: [hex("b"), hex("c")],
+			});
+			expect(deleted).toEqual([layout.pack(r, hex("a"))]);
+			const left = (await store.list("packs/")).map((o) => o.key);
+			expect(left).toContain(layout.pack("2.9.3", hex("a")));
+			expect(
+				await prune(store, "2.9.3", { rawGame: [], rawStatic: [], builds: [] }),
+			).toEqual([]);
+		});
+	});
+
 	describe("pointers and the index", () => {
 		it("round-trips a pointer in canonical form", async () => {
 			const p = pointer();

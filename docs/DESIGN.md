@@ -726,8 +726,8 @@ All third-party actions are pinned by full commit SHA. Node comes from `.tool-ve
 ### 13.5 `daily.yml`: newest daily build
 
 - Triggers: `schedule: '41 7 * * 1'` (weekly), `workflow_dispatch`.
-- `pnpm almanac discover --daily` resolves the newest release of `GTNewHorizons/GTNH-Daily-Builds`, for example `daily-2026-12-20+905`. Its asset names follow DAXXL's `GTNH-daily-<date>-server-java17-26.zip` / `-mmcprism-java17-26.zip` (unverified).
-- It then calls `export-release.yml` for the rolling release id `daily`, unmirrored, with the upstream tag recorded in `dataset.release`.
+- `pnpm almanac discover --daily` resolves the newest release of `GTNewHorizons/GTNH-Daily-Builds` (GitHub's REST API, `GH_TOKEN` for the rate limit) into the catalog entry `daily`: channel `daily`, status `on-demand`, label the upstream tag, for example `daily-2026-12-20+905`. Its packs are the assets `GTNH-daily-<date>+<run>-server-java17-<max>.zip` and `GTNH-daily-<date>+<run>-mmcprism-java17-<max>.zip`; each release also carries `-java8` zips, an `-android-java17-26.mrpack` and a manifest zip (checked 2026-12-21). `versions.json` discovery passes the entry through unchanged.
+- `pnpm almanac mirror daily` records the packs' sha256s, so the daily has run keys like any release, and keeps a copy in the store while the tag is current; `index` prunes the packs of earlier tags. The job commits the catalog and dispatches `export.yml` with `releases=daily`. It shares the `catalog` concurrency group with `discover.yml`, since both push `catalog/releases.json`.
 
 ### 13.6 Secrets and environments
 
@@ -844,7 +844,7 @@ Each has a working default. The milestone named settles it with a measurement.
 | Q4 | Which releases bound each GT API era? | Bisect | M7 |
 | Q5 | Does every NEI version from 2.4.0 on expose a handler id? | 2.8.178 (2.9.3) has `IRecipeHandler.getHandlerId()`, but it defaults to the class name, so all GT pages share one. `nei-pages.handlerId` records NEI's own recipe id (`RecipeCatalysts.getRecipeID`: the overlay id, else the handler id), which gives GT pages their map name. Older NEI versions are checked in M7 | M7 |
 | Q6 | Pairing GTNH-Translations with stable releases | Nearest commit before the release date | M9 |
-| Q7 | Daily asset names on GTNH-Daily-Builds | DAXXL names | M7 |
+| Q7 | Daily asset names on GTNH-Daily-Builds | Settled (2026-12-21): `GTNH-daily-<date>+<run>-{server,mmcprism}-java17-<max>.zip`, §13.5 | M7 |
 | Q8 | Public text-only channel | Off (owner decides) | Owner |
 | Q9 | Derived machine-config tables from tooltips, and the replayed formulas (EEC drops, sparge) | Left out | After M8 |
 | Q10 | Which registry names belong on the NBT identity allowlist (§6.1) | NEI-listed stacks plus a seed list; extend from the build's multi-NBT report | M5 |

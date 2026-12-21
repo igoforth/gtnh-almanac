@@ -25,7 +25,14 @@ program
 	.description(
 		"refresh catalog/releases.json from gtnewhorizons.com/versions.json",
 	)
-	.option("--from <file>", "read versions.json from a file instead of the site")
+	.option(
+		"--from <file>",
+		"read versions.json (or, with --daily, the release JSON) from a file",
+	)
+	.option(
+		"--daily",
+		"resolve the newest GTNH-Daily-Builds release into the rolling daily entry",
+	)
 	.option("--catalog-dir <dir>", "the catalog directory", "catalog")
 	.action(runDiscover);
 

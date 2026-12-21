@@ -1,4 +1,11 @@
 export {
+	DAILY_ID,
+	DAILY_REPO,
+	dailyRelease,
+	fetchLatestDaily,
+	withDaily,
+} from "./daily.ts";
+export {
 	CatalogError,
 	compareReleases,
 	type DiscoverInput,

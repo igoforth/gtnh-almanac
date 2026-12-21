@@ -12,7 +12,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: discover
+  group: catalog
   cancel-in-progress: false
 
 jobs:
