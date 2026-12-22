@@ -13,7 +13,23 @@
 
 ## M8: remaining registry domains (in progress, 2026-12-21)
 
-All collectors are written and checked on a local 2.9.3 server run; none is in a published build yet.
+Published for 2.9.0–2.9.3 by run 50951381051 (commit 2ebcea2), and the index was updated. The other 16 releases were
+rejected, so their earlier builds stay live.
+
+| Release | Build | Recipes | Items |
+|---|---|---|---|
+| 2.9.0 | `57e59360f6f0` | 325,948 | 60,341 |
+| 2.9.1 | `6c66ed501f1e` | 327,165 | 60,715 |
+| 2.9.2 | `6182081939f4` | 327,038 | 60,682 |
+| 2.9.3 | `a2c504cd2f85` | 326,281 | 60,690 |
+
+| Rejected | From M8 (G1) | Known from M7 |
+|---|---|---|
+| 2.4.0–2.6.1 | `gregtech-veins` and `gregtech-overclocks` absent | G1 structures, G5 naquadah reactor map |
+| 2.7.0–2.8.4 | `gregtech-veins` absent | G7 pages |
+
+The Thaumcraft, bee, IC2 crop and mob collectors ran complete on every release. CropsNH is absent before 2.9.0, where
+the mod does not exist. Local checks on 2.9.3 before the push:
 
 | Collector (2.9.3) | Records | Time | Left out |
 |---|---|---|---|
@@ -39,8 +55,8 @@ All collectors are written and checked on a local 2.9.3 server run; none is in a
 - **G4** no longer counts the new families when the previous release was exported without them. Otherwise 2.9.0 would
   show about +23% recipes against 2.8.4 and fail.
 - **Six blast furnace recipes** have no overclock rows: no coil reaches their heat at a voltage that can run them.
-- **Open:** the collectors are checked on 2.9.3 only. G1 fails a release that loads a mod but reports its collector
-  `absent` or `failed`, so older releases may need adapters.
+- **Open:** publishing 2.4.0–2.8.4 now needs adapters for their ore plugin and, up to 2.6.1, for the overclock calculator,
+  as well as the M7 fixes.
 - **Open:** the Thaumcraft, bee, crop and mob NEI pages are stored next to the registry families. Dropping them needs
   the owner's decision, because G3 counts them as missing categories.
 - **Effect of the M7 limitations:** exporter changes relaunch every release. Until G7 accepts 2.7.0–2.8.4 again, M8's
