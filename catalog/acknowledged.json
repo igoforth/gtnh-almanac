@@ -940,5 +940,61 @@
     "gate": "G4",
     "subject": "items",
     "reason": "Real pack change from 2.8.4: +17% items (51,502 to 60,346), mostly GregTech, with about 12,100 new and 3,500 removed GregTech item keys. Approved by the owner 2026-12-21."
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G7",
+    "subject": "gt:bw.recipe.BacteriaVat",
+    "reason": "The radiation requirement (SIEVERT) is now exported and is part of a recipe's identity, so 22 vat recipes that need radiation get new keys. Export run 51111142104, 2026-12-22.",
+    "untilBuildKey": "d165bd71c2b36632ebde5ec6508293942f907416eef661d087604211bdee08da"
+  },
+  {
+    "release": "2.9.0",
+    "gate": "G7",
+    "subject": "gt:bw.recipe.radhatch",
+    "reason": "The radiation requirement (SIEVERT) is now exported and is part of a recipe's identity, so all 104 radiation hatch recipes get new keys. Export run 51111142104, 2026-12-22.",
+    "untilBuildKey": "d165bd71c2b36632ebde5ec6508293942f907416eef661d087604211bdee08da"
+  },
+  {
+    "release": "2.9.1",
+    "gate": "G7",
+    "subject": "gt:bw.recipe.BacteriaVat",
+    "reason": "The radiation requirement (SIEVERT) is now exported and is part of a recipe's identity, so 22 vat recipes that need radiation get new keys. Export run 51111142104, 2026-12-22.",
+    "untilBuildKey": "43c559261928a093fdaa877a3cfaf78206961942e01ada68494853148ca95282"
+  },
+  {
+    "release": "2.9.1",
+    "gate": "G7",
+    "subject": "gt:bw.recipe.radhatch",
+    "reason": "The radiation requirement (SIEVERT) is now exported and is part of a recipe's identity, so all 104 radiation hatch recipes get new keys. Export run 51111142104, 2026-12-22.",
+    "untilBuildKey": "43c559261928a093fdaa877a3cfaf78206961942e01ada68494853148ca95282"
+  },
+  {
+    "release": "2.9.2",
+    "gate": "G7",
+    "subject": "gt:bw.recipe.BacteriaVat",
+    "reason": "The radiation requirement (SIEVERT) is now exported and is part of a recipe's identity, so 22 vat recipes that need radiation get new keys. Export run 51111142104, 2026-12-22.",
+    "untilBuildKey": "254c030e9c3ee42f4548937d7fcfbc6beb0dfc9bcd7f75b63e503967f94cd85b"
+  },
+  {
+    "release": "2.9.2",
+    "gate": "G7",
+    "subject": "gt:bw.recipe.radhatch",
+    "reason": "The radiation requirement (SIEVERT) is now exported and is part of a recipe's identity, so all 104 radiation hatch recipes get new keys. Export run 51111142104, 2026-12-22.",
+    "untilBuildKey": "254c030e9c3ee42f4548937d7fcfbc6beb0dfc9bcd7f75b63e503967f94cd85b"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:bw.recipe.BacteriaVat",
+    "reason": "The radiation requirement (SIEVERT) is now exported and is part of a recipe's identity, so 22 vat recipes that need radiation get new keys. Export run 51111142104, 2026-12-22.",
+    "untilBuildKey": "186eb64d27d24f12fa4bd7f1fa6427ab3500023ae47e2b1fdb3b8e47bc8f20d9"
+  },
+  {
+    "release": "2.9.3",
+    "gate": "G7",
+    "subject": "gt:bw.recipe.radhatch",
+    "reason": "The radiation requirement (SIEVERT) is now exported and is part of a recipe's identity, so all 104 radiation hatch recipes get new keys. Export run 51111142104, 2026-12-22.",
+    "untilBuildKey": "186eb64d27d24f12fa4bd7f1fa6427ab3500023ae47e2b1fdb3b8e47bc8f20d9"
   }
 ]
