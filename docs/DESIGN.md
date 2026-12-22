@@ -251,7 +251,7 @@ These are defined in the milestone that fills them. Columns follow §5.1, and th
 - M5: `tooltips (subject, lang, mode CHECK IN ('plain','shift','ctrl'), lines JSON, PK (subject, lang, mode))`, `structures (controller subject, tier, …)` ported from alu's `structures.jsonl`, `carving_groups (grp, ore)` and `carving_members (grp, subject)`, `blocks (subject, color, light, falls, texture, texture_top)`.
 - M6 (`packages/schema/src/ddl.ts` holds the definitions): `quest_lines`, `quests`, `quest_line_members` (x, y and alu's order within a chapter), `quest_prerequisites`, `quest_tasks` and `quest_task_items`, `quest_rewards` and `quest_reward_items` (item references are subjects), `quest_text (quest, lang, title, description, source)`, `quest_line_text`, and `guide_pages (book, path, lang, title, parent, position, icon, items, quests, categories, author, date, markdown, source)`. Raw static records keep facts as written; the builder applies alu's cleaning and defaults. `images.sqlite.block_textures` holds every block texture of the pack as `<domain>:<path>` (domain lowercased), one 16 px tile per frame stacked top to bottom, with `frames` from the `.mcmeta` (24,631 on 2.9.3, 1,562 animated).
 - M8: `overclock_profiles` (category → rule) and `overclocks` (GregTech's result per distinct rule, EU/t, ticks, heat, coil and voltage tier), with the view `recipe_overclocks (recipe, tier, ticks, eut, profile, config_key)` joining them to recipes: 295,000 stored rows stand for 2.6 million on 2.9.3. `mob_drops` holds what a mob's output slot carries besides item, amount and chance. Also in `packages/schema/src/ddl.ts`, `dimensions`, `ore_veins`, `vein_members`, `vein_dimensions`, `small_ores`, `small_ore_dimensions`, `small_ore_drops` and `underground_fluids`. A vein's chance in a dimension is its `weight` over the sum of the weights there, so no rounded number is stored. Bees, crops and mob drops are recipe families with natural keys (§6.5).
-- M9: `search_cjk USING fts5 (grams, kind UNINDEXED, key UNINDEXED, lang UNINDEXED, tokenize = 'unicode61')`. `grams` holds each CJK run of a name split into overlapping bigrams plus single characters, space-separated; the consumer splits its query the same way. This closes the trigram gap for 1–2 character CJK queries: 钢, 钢板, 熔融钢 and 马达 all matched as expected on Node 24.22.2 (checked 2026-12-20). `quest_text` and `guide_pages` rows for other languages, with `source`.
+- Only if another language is added (M9 is dropped): `search_cjk USING fts5 (grams, kind UNINDEXED, key UNINDEXED, lang UNINDEXED, tokenize = 'unicode61')`. `grams` holds each CJK run of a name split into overlapping bigrams plus single characters, space-separated; the consumer splits its query the same way. This closes the trigram gap for 1–2 character CJK queries: 钢, 钢板, 熔融钢 and 马达 all matched as expected on Node 24.22.2 (checked 2026-12-20). `quest_text` and `guide_pages` rows for other languages, with `source`.
 
 ### 5.4 `images.sqlite`
 
@@ -673,7 +673,7 @@ Compile against Forge, plus `compileOnly` NotEnoughItems (alu pins `2.8.171-GTNH
 - Names that mods build in code have no lookup key (TiC parts and GT material-composed names, for example). They get no row in that language, and `report.json` counts them per mod.
 - `--verify-locale <lang>` (dispatch only) runs one extra client launch with `almanac.only=names,tooltips` in that language (keyed by `localeKey`, §10). The build then compares it with static resolution and reports the disagreements per mod. Game-captured names replace static ones only when the owner turns that on for a language.
 - Adding a language changes `staticKey` and `buildKey`, never `gameKey`, so no release relaunches the game for it.
-- The client pack ships no GTNH-Translations overrides (checked 2026-12-20). Translations track the daily dev build through rolling `<lang>-latest` releases, with no per-version tags. For a stable release, the static stage reads the GTNH-Translations commit nearest before the release date (unverified pairing), pinned as `translations` in the catalog entry and recorded in `dataset.translations_commit`. Q6 covers this.
+- The 2.9.3 client pack ships its own translations: `config/txloader/{load,forceload}/*/lang/<lang>.lang` and `GregTech_<lang>.lang`, for `zh_CN` and nine other languages (checked 2026-12-21, which corrects the 2026-12-20 check; other releases unverified). A release that ships them needs no pinned commit. Translations track the daily dev build through rolling `<lang>-latest` releases, with no per-version tags. For a stable release, the static stage reads the GTNH-Translations commit nearest before the release date (unverified pairing), pinned as `translations` in the catalog entry and recorded in `dataset.translations_commit`. Q6 covers this.
 - Quest and guide text in other languages come from the same overlay, read by the static stage.
 
 ### 12.6 GT API eras
@@ -789,11 +789,12 @@ The summary for every build also lists keys gained and lost per category against
 | Status | Meaning | Who |
 |---|---|---|
 | `active` | Exported automatically and rerun on every exporter, normalizer or schema change; gated | Every stable x.y.z ≥ `enabledFrom`, plus every beta/RC of a line with no stable yet |
-| `pending` | In scope, waiting for exporter support (an older GT API era) | Stables older than `overrides.enabledFrom` |
+| `pending` | Not exported automatically; a build it already has stays in the index and downloadable | Stables older than `overrides.enabledFrom` |
 | `on-demand` | Built only by `workflow_dispatch`; never rerun automatically; the build is kept | Betas/RCs whose line has shipped x.y.0 |
 | `excluded` | Not built; the reason is recorded | April Fools 2025 (`april-fools-2025`), and any label that is not a version |
 
-- **How far back: 2.4.0.** It is the oldest pack on `downloads.gtnewhorizons.com` and the oldest with a Java 17+ variant. 2.1.2.0–2.3.7 have no official zips (every pattern 404s). They could only be assembled from DreamAssemblerXXL manifests (`releases/manifests/old/` at `fb179da7`) plus third-party jars with unclear redistribution, on Java 8. They stay out of the catalog. That route is a separate project decision.
+- **Automatic exports start at 2.9.0** (the owner dropped work on 2.4.0–2.8.4, 2026-12-21). 2.7.0–2.8.4 keep their earlier builds; 2.4.0–2.6.1 have none.
+- **How far back the catalog goes: 2.4.0.** It is the oldest pack on `downloads.gtnewhorizons.com` and the oldest with a Java 17+ variant. 2.1.2.0–2.3.7 have no official zips (every pattern 404s). They could only be assembled from DreamAssemblerXXL manifests (`releases/manifests/old/` at `fb179da7`) plus third-party jars with unclear redistribution, on Java 8. They stay out of the catalog. That route is a separate project decision.
 - **Betas/RCs:** a new pre-release is `active` while its line has no stable. When x.y.0 ships, the line's pre-releases become `on-demand`, and their last builds stay published with their schema.
 - **Dailies:** the newest GTNH-Daily-Builds release, exported weekly into the rolling `daily` slot, and only that slot is kept. Upstream keeps about two weeks of dailies (19 releases on 2026-12-20). Its S baseline is the previous `daily` build, judged with the G4 thresholds in place of G3, because dailies move week to week. Its P is the newest stable, so `changes.sqlite` shows what the dev build adds since the last stable.
 - **Experimental builds:** out of scope. They exist only as DAXXL Actions artifacts with 1-day retention and need a GitHub login.
@@ -846,12 +847,12 @@ Each has a working default. The milestone named settles it with a measurement.
 | Q3 | Icon correctness and throughput under llvmpipe (alu only ever rendered on a GPU) | Settled 2026-12-21: 56,008 of 56,037 item stacks drawn at 32 px in 31 s (49,798 distinct PNGs; 19 blank, 6 magenta, 4 checkerboard), plus 1,469 of 1,474 fluids | M5 |
 | Q4 | Which releases bound each GT API era? | Bisect | M7 |
 | Q5 | Does every NEI version from 2.4.0 on expose a handler id? | 2.8.178 (2.9.3) has `IRecipeHandler.getHandlerId()`, but it defaults to the class name, so all GT pages share one. `nei-pages.handlerId` records NEI's own recipe id (`RecipeCatalysts.getRecipeID`: the overlay id, else the handler id), which gives GT pages their map name. Older NEI versions are checked in M7 | M7 |
-| Q6 | Pairing GTNH-Translations with stable releases | Nearest commit before the release date | M9 |
+| Q6 | Pairing GTNH-Translations with stable releases | Nearest commit before the release date | Dropped with M9 |
 | Q7 | Daily asset names on GTNH-Daily-Builds | Settled (2026-12-21): `GTNH-daily-<date>+<run>-{server,mmcprism}-java17-<max>.zip`, §13.5 | M7 |
 | Q8 | Public text-only channel | Off (owner decides) | Owner |
 | Q9 | Derived machine-config tables from tooltips, and the replayed formulas (EEC drops, sparge) | Left out | After M8 |
 | Q10 | Which registry names belong on the NBT identity allowlist (§6.1) | NEI-listed stacks plus a seed list; extend from the build's multi-NBT report | M5 |
-| Q11 | Is the bigram `search_cjk` table (§5.3) good enough for CJK search | Bigrams plus single characters | M9 |
+| Q11 | Is the bigram `search_cjk` table (§5.3) good enough for CJK search | Bigrams plus single characters | Dropped with M9 |
 | Q12 | A derived `history.sqlite` (key → first/last release) | Not built | After M7 |
 | Q13 | Does upstream's prism-bootstrap + HeadlessNH stack carry our jar, properties and join? | Settled 2026-12-21: no; own launcher (§11.4 step 0) | M5 spike |
 | Q14 | Does the oracle's AE2FC NEI stub shim apply to any release? | Apply only when a mod references `com/glodblock/github/nei/object/IRecipeExtractor` and no jar provides it | M5/M7 |
@@ -936,9 +937,9 @@ Activate 2.9.0–2.9.2, then each older line. For each line, add the GT era adap
 
 Thaumcraft, bees, crops, mobs, veins, overclocks. `emit packdata` leaves the Thaumcraft, bee, crop and mob families out, because their NEI pages are in packdata already.
 
-### M9: languages and search
+### M9: languages and search (dropped)
 
-Static resolution of `zh_CN` names, quests and guide (§12.5), `search_cjk` (§5.3), and one `--verify-locale zh_CN` run on 2.9.3 to measure static resolution against the game. Settle Q6 and Q11.
+The owner decided on 2026-12-21 to keep names in English, so there is no `zh_CN` name resolution, no `search_cjk` and no `--verify-locale` run. §12.5 stays as the design to start from if another language is wanted. Measured on 2.9.3 before the decision: static lookup gives a key-exact Chinese name for 24,800 of 57,519 names (43%), a match by English text for 3,805 more, and nothing reliable for the rest (GregTech machines, Tinkers' Construct, Forestry), so good coverage would need a second client launch per release.
 
 ### M10: brain migration (alu repository)
 

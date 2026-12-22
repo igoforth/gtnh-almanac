@@ -51,6 +51,6 @@ export function assignStatus(
 		return { status: "active", reason: null };
 	return {
 		status: "pending",
-		reason: `older than enabledFrom ${versionId(enabledFrom)}; waits for its GT API era adapter`,
+		reason: `older than enabledFrom ${versionId(enabledFrom)}; not exported automatically`,
 	};
 }

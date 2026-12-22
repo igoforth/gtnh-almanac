@@ -8,13 +8,14 @@
 | M4 store, publish, gates, automatic reruns | complete | 2.9.3 published from cloudflare-fs (run 50708789108); a `packages/build`-only push rebuilt with outcome `build` and no game launch (run 50709863948). |
 | M5 client export | complete | 2.9.3's full build (`1c85ebb2`) published by reviewed promotion: G7 caught the expected NBT-identity change against the server-only baseline. |
 | M6 static readers and the packdata bridge | complete on our side | 2.9.3 build `c6decaab` (static stage in CI, no game launch); its packdata passes alu's two real-data tests and loads in the brain with no warnings. alu's `live:testserver` pass is theirs to run. |
-| M7 backfill and dailies | closed with known limitations | All 20 stables are `active`; 14 are published (2.7.0–2.9.3). 2.4.0–2.6.1 have no published build, and 2.7.0–2.8.4 fail G7 on a fresh game run. The owner chose to record this and go on (2026-12-21). |
-| M8 remaining registry domains | in progress | DESIGN §18 M8. |
+| M7 backfill and dailies | closed with known limitations | 14 stables are published (2.7.0–2.9.3); only 2.9.0–2.9.3 are `active` since 2026-12-21 (`enabledFrom` 2.9.0). 2.4.0–2.6.1 have no published build, and 2.7.0–2.8.4 fail G7 on a fresh game run. The owner chose to record this and go on (2026-12-21). |
+| M8 remaining registry domains | complete for 2.9.0–2.9.3 | The owner dropped further work on 2.4.0–2.8.4 (2026-12-21). |
+| M9 languages and search | dropped | The owner keeps names in English (2026-12-21); DESIGN §18 M9 has the measurements. |
 
-## M8: remaining registry domains (in progress, 2026-12-21)
+## M8: remaining registry domains (complete for 2.9.x, 2026-12-21)
 
 Published for 2.9.0–2.9.3 by run 50951381051 (commit 2ebcea2), and the index was updated. The other 16 releases were
-rejected, so their earlier builds stay live.
+rejected: 2.7.0–2.8.4 keep their earlier builds, and 2.4.0–2.6.1 still have none.
 
 | Release | Build | Recipes | Items |
 |---|---|---|---|
@@ -55,8 +56,12 @@ the mod does not exist. Local checks on 2.9.3 before the push:
 - **G4** no longer counts the new families when the previous release was exported without them. Otherwise 2.9.0 would
   show about +23% recipes against 2.8.4 and fail.
 - **Six blast furnace recipes** have no overclock rows: no coil reaches their heat at a voltage that can run them.
-- **Open:** publishing 2.4.0–2.8.4 now needs adapters for their ore plugin and, up to 2.6.1, for the overclock calculator,
-  as well as the M7 fixes.
+- **Dropped:** publishing 2.4.0–2.8.4 with M8 data (the owner's decision, 2026-12-21). It would need readers for two older
+  ore-plugin layouts, the older overclock calculators and the M7 fixes. 2.7.0–2.8.4 keep their earlier builds, and
+  2.4.0–2.6.1 have none.
+- **Known gap in rejected builds only:** the 2.7.0 calculator has `setSpeedBoost` where the collector calls
+  `setDurationModifier` (read in the source, not run), so its pyrolyse entries would be skipped while the collector
+  reports complete.
 - **Open:** the Thaumcraft, bee, crop and mob NEI pages are stored next to the registry families. Dropping them needs
   the owner's decision, because G3 counts them as missing categories.
 - **Effect of the M7 limitations:** exporter changes relaunch every release. Until G7 accepts 2.7.0–2.8.4 again, M8's
