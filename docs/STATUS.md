@@ -12,20 +12,23 @@
 | M8 remaining registry domains | complete for 2.9.0–2.9.3 | The owner dropped further work on 2.4.0–2.8.4 (2026-12-21). |
 | M9 languages and search | dropped | The owner keeps names in English (2026-12-21); DESIGN §18 M9 has the measurements. |
 
-## Plan sharing facts: recipe category and output position (not yet exported, 2026-12-22)
+## Plan sharing facts: recipe category and output position (published for 2.9.0–2.9.3, 2026-12-22)
 
 Turning a production plan into the in-game planner's format needs two facts about GregTech recipes. Neither is part of a
 recipe's key, and `user_version` stays.
 
 - **Category:** table `gt_recipe_categories`, from `GTRecipe.getRecipeCategory()`. NEI finds a recipe by this name, e.g.
-  `gt.recipe.category.macerator_recycling`. Compiled, but not run in a game yet: the next export fills it.
+  `gt.recipe.category.macerator_recycling`. On 2.9.3, 180,032 of 184,050 GregTech recipes have one, and 75,254 of those
+  are in one of nine sub-categories. The other 4,018 are all of `gt.recipe.industrialchisel`, whose recipes state none:
+  use the map's name there.
 - **Position:** `slots.position`, the index in the game's own list, for the three maps whose outputs are sorted.
 - **Unstable recipes:** in the eight stored game runs of 2.9.0–2.9.3, only bee product recipes and the Eye of Harmony
   change their output order. Their `position` is `NULL`.
 - **Checked:** 2.9.0 and 2.9.3 rebuilt from stored raw input have the same recipe keys and slots as their published
   builds.
-- **Fixed on the way:** the index job pruned the raw input of a build rejected in the same run. The current builds of
-  2.9.0–2.9.3 were published after that, so their raw game input is gone; the next export stores new input.
+- **Fixed on the way:** the index job pruned the raw input of a build rejected in the same run. The builds of
+  2.9.0–2.9.3 published by run 51119108915 have no raw game input for that reason.
+- **Published:** export run 51164936444, with no new acknowledgement. 2.9.3 is `ba3b52d2`, and its raw input is stored.
 
 ## Planner facts: radiation and bee specialties (published for 2.9.0–2.9.3, 2026-12-22)
 
