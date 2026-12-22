@@ -24,3 +24,4 @@ export {
 	writeChanges,
 	writeKeys,
 } from "./keys.ts";
+export { NOTICES } from "./notices.ts";

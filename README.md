@@ -9,11 +9,16 @@ It is an unofficial project, not affiliated with the GT New Horizons team.
 
 ## Getting the data
 
-**There is no public download.** The published databases contain data and images from the game, so they stay in a private
-store. This repository holds only the code that makes them. To get a database, [run an export yourself](#run-an-export).
+Download a database from [Releases](https://github.com/igoforth/gtnh-almanac/releases). There is one GitHub release per
+game version, currently 2.9.0 to 2.9.3, and its files are replaced when the data is rebuilt.
 
-Releases 2.9.0 to 2.9.3 are exported and maintained. Other releases are listed in `catalog/releases.json` but are not
-exported automatically.
+```bash
+curl -LO https://github.com/igoforth/gtnh-almanac/releases/download/data-2.9.3/gtnh-2.9.3.sqlite.zst
+zstd -d gtnh-2.9.3.sqlite.zst
+```
+
+`gtnh-2.9.3.images.sqlite.zst` has the icons, and `gtnh-2.9.3.changes.sqlite.zst` lists what changed since the release
+before. The data is for non-commercial use; see [License](#license).
 
 ## What is in a database
 
@@ -70,9 +75,9 @@ const rows = db
 - **Missing data:** the `collectors` table says whether each part of an export is `complete`, `partial`, `failed` or
   `absent`.
 
-## Run an export
+## Run an export yourself
 
-An export downloads the server and client packs, starts both, reads the data and builds the database. You need:
+You only need this to change what is exported, or to export another release. An export downloads the server and client packs, starts both, reads the data and builds the database. You need:
 
 - Linux with about 14 GB of free memory, and several GB of free disk (the two packs alone are a 1.3 GB download);
 - Node 26 or later and pnpm;
@@ -99,7 +104,7 @@ icons as well.
 3. **Checks** test that each build is complete and consistent, and compare it with earlier ones. A build that fails is set
    aside, and the last good one stays.
 
-GitHub Actions does this for every maintained release when the code changes. The game runs again only if its output could
+GitHub Actions does this for every maintained release when the code changes, and puts the results on GitHub Releases. The game runs again only if its output could
 change; otherwise the database is rebuilt from the stored raw data.
 
 ## Development
@@ -111,7 +116,7 @@ pnpm test        # small made-up fixtures; no game needed
 ```
 
 [docs/DESIGN.md](docs/DESIGN.md) is the specification, and [docs/STATUS.md](docs/STATUS.md) records what is done and
-measured. Keep game files, exports and databases out of commits, issues and pull requests.
+measured. Keep game files, exports and databases out of commits.
 
 ## License
 

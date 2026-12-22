@@ -12,6 +12,7 @@ import { runMirror } from "./commands/mirror.ts";
 import { runPlan } from "./commands/plan.ts";
 import { runPromote } from "./commands/promote.ts";
 import { runPull } from "./commands/pull.ts";
+import { runRelease } from "./commands/release.ts";
 import { OUTCOMES } from "./plan.ts";
 
 const program = new Command("almanac")
@@ -164,6 +165,14 @@ program
 	.option("--images", "also pull images.sqlite")
 	.option("--changes", "also pull changes.sqlite against the previous release")
 	.action(runPull);
+
+program
+	.command("release")
+	.description(
+		"put every active release's published databases on GitHub Releases, with gh",
+	)
+	.option("--dry-run", "print the release notes instead")
+	.action(runRelease);
 
 program
 	.command("emit")

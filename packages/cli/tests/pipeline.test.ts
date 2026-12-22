@@ -23,6 +23,7 @@ import { runExport } from "../src/commands/export.ts";
 import { runIndex } from "../src/commands/index.ts";
 import { runPromote } from "../src/commands/promote.ts";
 import { runPull } from "../src/commands/pull.ts";
+import { runRelease } from "../src/commands/release.ts";
 import {
 	NO_STATIC_STAGE,
 	readTrees,
@@ -318,5 +319,104 @@ describe("publish, reject, index (DESIGN §18 M4)", () => {
 			"data.sqlite",
 			"images.sqlite",
 		]);
+	});
+
+	describe("almanac release", () => {
+		const TAG = "data-2.9.3";
+		const DATA = "gtnh-2.9.3.sqlite.zst";
+		const IMAGES = "gtnh-2.9.3.images.sqlite.zst";
+		let stubDir: string;
+		const calls = async () =>
+			(await readFile(join(stubDir, "log"), "utf8"))
+				.split("\n")
+				.filter((l) => l !== "" && !/^release (list|view)/.test(l))
+				.map((l) => l.replaceAll(/\S*almanac-release-[^/\s]*\//g, ""));
+		/** What GitHub would now show, built from what the stub received. */
+		const setView = async (over: object = {}) => {
+			const index = JSON.parse(
+				((await openStore().get(layout.index)) as Buffer).toString("utf8"),
+			) as { releases: { files: Record<string, { sha256: string }> }[] };
+			const files = index.releases[0]?.files;
+			await writeFile(
+				join(stubDir, "list"),
+				JSON.stringify([{ tagName: TAG }]),
+			);
+			await writeFile(
+				join(stubDir, "view"),
+				JSON.stringify({
+					tagName: TAG,
+					isDraft: false,
+					body: (await readFile(join(stubDir, "notes"), "utf8"))
+						.trim()
+						.replaceAll("\n", "\r\n"),
+					assets: [
+						{ name: DATA, digest: `sha256:${files?.["data.sqlite"]?.sha256}` },
+						{
+							name: IMAGES,
+							digest: `sha256:${files?.["images.sqlite"]?.sha256}`,
+						},
+					],
+					...over,
+				}),
+			);
+			await writeFile(join(stubDir, "log"), "");
+		};
+
+		beforeAll(async () => {
+			await runIndex({ catalogDir });
+			stubDir = join(root, "gh-release");
+			await mkdir(stubDir);
+			await writeFile(join(stubDir, "list"), "[]");
+			const stub = join(stubDir, "gh");
+			await writeFile(
+				stub,
+				`#!/bin/sh
+echo "$@" >> "${stubDir}/log"
+case "$2" in
+  list) cat "${stubDir}/list" ;;
+  view) cat "${stubDir}/view" ;;
+  edit) for last; do :; done; cp "$last" "${stubDir}/notes" ;;
+esac
+`,
+			);
+			await chmod(stub, 0o755);
+			process.env.ALMANAC_GH = stub;
+		});
+
+		it("creates a draft, uploads the databases, and only then makes it public", async () => {
+			await runRelease({});
+			expect(await calls()).toEqual([
+				`release create ${TAG} --draft --title GTNH 2.9.3 data --notes-file notes.md`,
+				`release upload ${TAG} ${DATA} --clobber`,
+				`release upload ${TAG} ${IMAGES} --clobber`,
+				`release edit ${TAG} --draft=false --latest=true --notes-file notes.md`,
+			]);
+			const notes = await readFile(join(stubDir, "notes"), "utf8");
+			expect(notes).toContain("CC BY-NC-SA 4.0");
+			expect(notes).toContain("NOT APPROVED BY OR ASSOCIATED WITH MOJANG");
+		});
+
+		it("leaves a release alone that already has the current build", async () => {
+			await setView();
+			await runRelease({});
+			expect(await calls()).toEqual([]);
+		});
+
+		it("replaces changed files, removes extra ones, and finishes an interrupted draft", async () => {
+			await setView({
+				isDraft: true,
+				assets: [
+					{ name: DATA, digest: `sha256:${sha("0")}` },
+					{ name: "old.zst", digest: null },
+				],
+			});
+			await runRelease({});
+			expect(await calls()).toEqual([
+				`release upload ${TAG} ${DATA} --clobber`,
+				`release upload ${TAG} ${IMAGES} --clobber`,
+				`release delete-asset ${TAG} old.zst --yes`,
+				`release edit ${TAG} --draft=false --latest=true --notes-file notes.md`,
+			]);
+		});
 	});
 });

@@ -19,7 +19,7 @@ Contents: 1 Scope · 2 What the two exporters bring · 3 Pipeline stages · 4 So
 **Non-goals**
 
 - Production planning and solving. Consumers do that; the alu brain vendors gtnh-factory-flow's solver for it (`brain/vendor/gtnh-planner/`).
-- A website or a public API. Publication is the owner's call (§9).
+- A website or a public API. The databases are public as files (§9.4).
 - Packs older than 2.4.0, experimental builds, NEI background and layout images, and hard-coded wiki stat tables (§15, §4).
 
 **Deliberate deviations from the workspace conventions** (`~/.local/src/CLAUDE.md`)
@@ -502,7 +502,7 @@ index.json                                       every pointer, ordered by versi
 
 ### 9.3 What lives where
 
-- **Repository (public):** code, `catalog/`, synthetic fixtures, docs. Pack zips, Mojang files, raw exports, databases, icons and game logs go to the store.
+- **Repository (public):** the git tree holds code, `catalog/`, synthetic fixtures and docs. Its GitHub Releases hold the published databases (§9.4). Pack zips, Mojang files, raw exports and game logs go to the store only.
 - **Workflow artifacts:** the exporter jar only (this project's MIT code), passed from the build job to the matrix jobs.
 - **Actions cache:** Gradle caches, plus the Mojang 1.7.10 libraries and assets. These are public Mojang downloads, cached on `main`; pull-request runs can restore them, which is fine for public files. Nothing else derived from the game goes in the cache.
 - **Actions logs (public):** progress, statuses, counts, the matching fail-fast line and the crash-report header. Full game logs go to `logs/`.
@@ -510,9 +510,15 @@ index.json                                       every pointer, ordered by versi
 
 ### 9.4 Publication
 
-**Default: private.** Consumers pull with a read-only R2 token (`almanac pull`). `dataset.notices` carries the attributions: GTNH pack CC BY-NC-SA 4.0, mod licences, GTNH-Translations GPL-3.0 when translations are present, and the Mojang disclaimer.
+**Public, on this repository's GitHub Releases (owner's decision, 2026-12-22).** `almanac release` keeps one GitHub release per `active` stable release, tagged `data-<release>`:
 
-**Owner's option: a public text-only channel.** This would be a second bucket, `gtnh-almanac-public`, with a custom domain. `almanac publish --public` would copy `data.sqlite.zst` and the pointer there, never `images.sqlite`, raw input or packs, with a non-commercial attribution notice and the Mojang disclaimer. It stays off until the owner turns it on (Q8).
+- **Files:** `gtnh-<release>.sqlite.zst`, `.images.sqlite.zst` and `.changes.sqlite.zst`, byte for byte the store's files. A new build replaces them. Pack zips, raw exports and game logs stay in the private store.
+- **Notes:** each file's size and sha256, the build key, and `dataset.notices`: GTNH pack CC BY-NC-SA 4.0, mod licences, and the Mojang disclaimer.
+- **When:** the `publish` job of `export.yml`, after `index`. It compares each asset's sha256 with `index.json`, so a run that changes nothing uploads nothing. After `almanac promote`, run `almanac release` or wait for the next export.
+- **Safe to interrupt:** a new release stays a draft until its files are up, and the notes are written last.
+- **Limits:** a release asset must be under 2 GiB; total size and bandwidth are not limited (GitHub docs, checked 2026-12-22).
+
+**Known licensing gap.** The pack's licence covers what the GTNH team can license. Icons and textures also come from Minecraft and from mods recorded as all-rights-reserved in DreamAssemblerXXL's `gtnh-assets.json` (Thaumcraft, IC2, Botania and others; checked 2026-12-22). The owner chose to publish them, as gtnhplanner.com already does with its datasets and icons.
 
 ## 10. Run keys and reruns
 
@@ -719,6 +725,7 @@ All third-party actions are pinned by full commit SHA. Node comes from `.tool-ve
   2. `exporter`, when any entry launches the game: Gradle build, then upload the jar as an artifact.
   3. `release`: `uses: ./.github/workflows/export-release.yml` with `strategy: {matrix: <plan>, fail-fast: false, max-parallel: 8}`. A matrix over a reusable-workflow job is supported (unverified). The account-wide limit is 20 concurrent jobs on the Free plan, so 8 leaves room for the owner's other repositories.
   4. `index` (`if: always()`, environment `store`, `issues: write`): `pnpm almanac index` writes the missing `changes.sqlite` files in version order, rebuilds `index.json`, writes the job summary (per-release outcome, counts, gate results, changes against the predecessor), opens or updates an `export-failure` issue per failing release, closes issues for releases that pass, and runs `almanac prune`.
+  5. `publish` (after a successful `index`, environment `store`, `contents: write`): `pnpm almanac release` (§9.4).
 
 ### 13.4 `export-release.yml`: one release, reusable
 
@@ -814,6 +821,7 @@ Version order is `(major, minor, patch, stage, n)` with stage `beta < rc < stabl
 
 ## 16. Consumer contract
 
+- **Download:** anyone can take the files from GitHub Releases (§9.4).
 - **Pull:** `almanac pull <release> [--images] [--changes] --out <path>`. It needs the store's credentials; cloudflare-fs keys are scoped per bucket but are not read-only yet, so consumers run it where a pipeline key already lives (see the packdata bridge below) until a read-only key exists. It reads `index.json`, downloads `data.sqlite.zst`, checks the sha256 recorded in the pointer, decompresses to `<path>.part`, then renames. The brain host runs this from its deploy script.
 - **Open:** read-only, with `new DatabaseSync(path, { readOnly: true })` (works on Node 24.22.2, checked 2026-12-20). Check `PRAGMA application_id = 1196707400` and a known `user_version` before querying.
 - **Persist** `kind:key` and recipe keys; they are valid across rebuilds and across releases while the recipe is unchanged. `recipe_changes` in `changes.sqlite` maps a persisted key to its successor.
@@ -857,7 +865,7 @@ Each has a working default. The milestone named settles it with a measurement.
 | Q5 | Does every NEI version from 2.4.0 on expose a handler id? | 2.8.178 (2.9.3) has `IRecipeHandler.getHandlerId()`, but it defaults to the class name, so all GT pages share one. `nei-pages.handlerId` records NEI's own recipe id (`RecipeCatalysts.getRecipeID`: the overlay id, else the handler id), which gives GT pages their map name. Older NEI versions are checked in M7 | M7 |
 | Q6 | Pairing GTNH-Translations with stable releases | Nearest commit before the release date | Dropped with M9 |
 | Q7 | Daily asset names on GTNH-Daily-Builds | Settled (2026-12-21): `GTNH-daily-<date>+<run>-{server,mmcprism}-java17-<max>.zip`, §13.5 | M7 |
-| Q8 | Public text-only channel | Off (owner decides) | Owner |
+| Q8 | Public access to the databases | Settled 2026-12-22: all three files on GitHub Releases (§9.4) | Owner |
 | Q9 | Derived machine-config tables from tooltips, and the replayed formulas (EEC drops, sparge) | Left out | After M8 |
 | Q10 | Which registry names belong on the NBT identity allowlist (§6.1) | NEI-listed stacks plus a seed list; extend from the build's multi-NBT report | M5 |
 | Q11 | Is the bigram `search_cjk` table (§5.3) good enough for CJK search | Bigrams plus single characters | Dropped with M9 |

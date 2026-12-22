@@ -22,7 +22,8 @@
     "@gtnh-almanac/schema": "workspace:*",
     "@gtnh-almanac/static": "workspace:*",
     "@gtnh-almanac/store": "workspace:*",
-    "commander": "catalog:"
+    "commander": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

@@ -50,6 +50,7 @@ pnpm almanac export 2.9.3                # full run: fetch, game (server+client)
 pnpm almanac export 2.9.3 --stage build  # rebuild from stored raw input; no game launch
 pnpm almanac gate 2.9.3                  # re-run the gates of the latest build against its baselines
 pnpm almanac promote 2.9.3 <buildKey>    # point a release at a stored build (rollback or reviewed promotion)
+pnpm almanac release                     # put the published databases on GitHub Releases (--dry-run prints the notes)
 pnpm almanac pull 2.9.3 --out ./gtnh-2.9.3.sqlite   # consumer download: verified, decompressed atomically
 pnpm almanac emit packdata 2.9.3 --out DIR          # alu brain's packdata files, generated from the database
 pnpm almanac build <raw> --out DIR       # one raw export dir -> data.sqlite, keys.jsonl.zst, report.json
@@ -85,7 +86,7 @@ Each release flows through these stages (DESIGN §3):
 - **Run keys.** The game, static and build stages each have a key hashed from the pack sha256s and the git tree hashes
   of the code that shapes that stage (DESIGN §10). A stage reruns only when its key is new, so a normalizer or schema
   change rebuilds every release from stored raw input without launching the game.
-- **Outputs.** Each release gets three zstd-compressed files in the private R2 store:
+- **Outputs.** Each release gets three zstd-compressed files in the private store and on GitHub Releases:
   - `data.sqlite`: the text data;
   - `images.sqlite`: icons and textures as PNG blobs;
   - `changes.sqlite`: changes against the previous release.
@@ -95,8 +96,10 @@ Each release flows through these stages (DESIGN §3):
 
 ## Hard constraints
 
-- **Game-derived bytes stay in the store and `.almanac/`:** pack zips, raw exports, databases, icons and game logs.
-  - The public repository, workflow artifacts and public logs carry only code, synthetic fixtures and counts.
+- **Game-derived bytes stay in the store, `.almanac/` and this repository's GitHub Releases.**
+  - GitHub Releases carry the published databases only (`data`, `images`, `changes`), put there by `almanac release`.
+  - Pack zips, raw exports and game logs stay private.
+  - The git tree, workflow artifacts and public logs carry only code, synthetic fixtures and counts.
   - The Actions cache holds Gradle caches and Mojang's public 1.7.10 libraries and assets, and nothing else derived
     from the game.
 - **Every published database is a pure function of its catalog entry and one commit.**
