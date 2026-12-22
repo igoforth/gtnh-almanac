@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { appendFile, cp, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
@@ -236,6 +236,74 @@ describe("the fixture build", () => {
 			[0, "minecraft:clay_ball@0"],
 			[1, "minecraft:sand@0"],
 		]);
+	});
+
+	it("keeps each output's index in the game's list, unless the game changes the order between launches", async () => {
+		const raw = await tempDir("positions-raw");
+		await cp(FIXTURE_RAW, raw, { recursive: true });
+		const centrifuge = (r: string, m: number) => ({
+			type: "recipe",
+			map: "gt.recipe.centrifuge",
+			in: [{ i: { r, m, n: 1 } }],
+			out: [
+				{ i: { r: "minecraft:sand", m: 0, n: 1 } },
+				{ i: { r: "minecraft:clay_ball", m: 0, n: 1 }, chance: 1111 },
+			],
+			eut: 5,
+			ticks: 400,
+			special: 0,
+			fake: false,
+			hidden: false,
+		});
+		await appendFile(
+			join(raw, "server", "gregtech-maps.jsonl"),
+			`${[centrifuge("minecraft:gravel", 0), centrifuge("MagicBees:comb", 3)]
+				.map((r) => JSON.stringify(r))
+				.join("\n")}\n`,
+		);
+		const dir = await tempDir("positions");
+		await buildRelease({
+			rawDir: raw,
+			outDir: dir,
+			dataset: { channel: "stable" },
+		});
+		const db = new DatabaseSync(join(dir, "data.sqlite"), { readOnly: true });
+		const outputs = (input: string) =>
+			db
+				.prepare(
+					`SELECT o.slot, su.key, o.position FROM slots o JOIN subjects su ON su.id = o.subject
+           WHERE o.side = 'out' AND o.recipe IN (SELECT i.recipe FROM slots i JOIN subjects s ON s.id = i.subject
+             JOIN recipes r ON r.id = i.recipe JOIN subjects c ON c.id = r.category
+             WHERE i.side = 'in' AND s.key = ? AND c.key = 'gt:gt.recipe.centrifuge') ORDER BY o.slot`,
+				)
+				.all(input)
+				.map((r) => [r.slot, r.key, r.position]);
+		const unknown = [
+			[0, "minecraft:clay_ball@0", null],
+			[1, "minecraft:sand@0", null],
+		];
+		expect(outputs("minecraft:gravel@0")).toEqual([
+			[0, "minecraft:clay_ball@0", 1],
+			[1, "minecraft:sand@0", 0],
+		]);
+		expect(outputs("MagicBees:comb@3")).toEqual(unknown);
+		// Two merged copies that disagree.
+		expect(outputs("minecraft:dirt@0")).toEqual(unknown);
+		db.close();
+	});
+
+	it("keeps the GregTech recipe category of every merged copy", () => {
+		const names = (key: unknown) =>
+			all(
+				"SELECT g.name FROM gt_recipe_categories g JOIN recipes r ON r.id = g.recipe WHERE r.key = ? ORDER BY g.name",
+				key as string,
+			).map((r) => r.name);
+		expect(
+			recipesIn("gt:gt.recipe.centrifuge").map((r) => names(r.key)),
+		).toEqual([
+			["gt.recipe.category.centrifuge_recycling", "gt.recipe.centrifuge"],
+		]);
+		expect(names(recipesIn("gt:gt.recipe.fusionreactor")[0]?.key)).toEqual([]);
 	});
 
 	it("keeps identity fields in extra and clamps negative EU/t", () => {

@@ -146,7 +146,8 @@ export async function writeData(
 	const recipe = insert(
 		"INSERT INTO recipes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 	);
-	const slot = insert("INSERT INTO slots VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+	const slot = insert("INSERT INTO slots VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+	const gtCategory = insert("INSERT INTO gt_recipe_categories VALUES (?, ?)");
 	const mobDrop = insert(
 		"INSERT INTO mob_drops VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
 	);
@@ -189,7 +190,10 @@ export async function writeData(
 				bit(s.consumed),
 				s.chance,
 				s.nbt,
+				s.position,
 			);
+		for (const name of [...r.gtCategories].sort(compareStrings))
+			gtCategory(i + 1, name);
 	});
 
 	const mod = insert("INSERT INTO mods VALUES (?, ?, ?, ?, ?)");

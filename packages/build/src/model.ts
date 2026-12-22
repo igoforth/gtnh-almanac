@@ -67,6 +67,8 @@ export interface MachineRow {
 export interface SlotRow extends KeySlot {
 	/** NBT that is data, not identity (DESIGN §6.1). */
 	nbt: string | null;
+	/** Index in the game's own list; `null` when that order is unknown or changes between launches (DESIGN §6.4). */
+	position: number | null;
 }
 
 export interface RecipeRow {
@@ -83,6 +85,8 @@ export interface RecipeRow {
 	copies: number;
 	displayOnly: boolean;
 	hidden: boolean;
+	/** GregTech's `RecipeCategory` names, one per distinct name among the merged copies. */
+	gtCategories: Set<string>;
 	slots: SlotRow[];
 	/** Mob drop facts by output slot. */
 	drops: readonly MobDrop[];
@@ -122,6 +126,8 @@ export interface RecipeFields {
 	extra?: { [key: string]: Json } | undefined;
 	displayOnly?: boolean | undefined;
 	hidden?: boolean | undefined;
+	/** GregTech's `RecipeCategory` name; not identity. */
+	gtCategory?: string | undefined;
 }
 
 export const TOOLTIP_MODES = ["plain", "shift", "ctrl"] as const;
@@ -596,7 +602,12 @@ export class Model {
 	}
 
 	/** One raw slot as a row. GT's zero-size stack becomes `amount = 1, consumed = 0`; chance 10000 is `null`. */
-	slot(side: SlotSide, slot: number, s: raw.Slot): SlotRow {
+	slot(
+		side: SlotSide,
+		slot: number,
+		s: raw.Slot,
+		position: number | null = slot,
+	): SlotRow {
 		const r = this.resolve(s.i);
 		const zeroSize = r.amount === 0;
 		return {
@@ -608,6 +619,7 @@ export class Model {
 			consumed: zeroSize ? false : (s.consumed ?? true),
 			chance: s.chance === undefined || s.chance === 10000 ? null : s.chance,
 			nbt: r.nbt,
+			position,
 		};
 	}
 
@@ -616,14 +628,17 @@ export class Model {
 		return slots.flatMap((s, i) => (s === null ? [] : [this.slot(side, i, s)]));
 	}
 
-	/** Slots sorted by `(kind, key, amount, consumed, chance)` and renumbered from `first` (NEI pages, DESIGN §6.4). */
+	/**
+	 * Slots sorted by `(kind, key, amount, consumed, chance)` and renumbered from `first` (NEI pages, DESIGN §6.4).
+	 * `positions` keeps each slot's index in the given list.
+	 */
 	sortedSlots(
 		side: SlotSide,
 		slots: readonly (raw.Slot | null)[],
-		first = 0,
+		{ first = 0, positions = false } = {},
 	): SlotRow[] {
-		const rows = slots.flatMap((s) =>
-			s === null ? [] : [this.slot(side, 0, s)],
+		const rows = slots.flatMap((s, i) =>
+			s === null ? [] : [this.slot(side, 0, s, positions ? i : null)],
 		);
 		rows.sort(
 			(a, b) =>
@@ -632,7 +647,8 @@ export class Model {
 				a.amount - b.amount ||
 				Number(a.consumed) - Number(b.consumed) ||
 				(a.chance ?? -1) - (b.chance ?? -1) ||
-				compareStrings(a.nbt ?? "", b.nbt ?? ""),
+				compareStrings(a.nbt ?? "", b.nbt ?? "") ||
+				(a.position ?? 0) - (b.position ?? 0),
 		);
 		return rows.map((row, i) => ({ ...row, slot: first + i }));
 	}
@@ -701,6 +717,9 @@ export class Model {
 			copies: 1,
 			displayOnly: fields.displayOnly ?? false,
 			hidden: fields.hidden ?? false,
+			gtCategories: new Set(
+				fields.gtCategory === undefined ? [] : [fields.gtCategory],
+			),
 			slots: ordered,
 			drops: fields.drops ?? [],
 		};
@@ -717,8 +736,10 @@ export class Model {
 		existing.copies++;
 		existing.displayOnly &&= row.displayOnly;
 		existing.hidden &&= row.hidden;
+		for (const name of row.gtCategories) existing.gtCategories.add(name);
 		existing.slots.forEach((s, i) => {
 			s.nbt = minNullable(s.nbt, row.slots[i]?.nbt ?? null);
+			if (s.position !== row.slots[i]?.position) s.position = null;
 		});
 	}
 

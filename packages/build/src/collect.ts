@@ -67,19 +67,38 @@ const Aliases = z.strictObject({
 const ALIASES = Aliases.parse(aliasData).aliases;
 
 /**
- * GT maps whose output order the game does not keep stable from one export to the next. Their outputs are
- * sorted like an NEI page's (DESIGN §6.4); every other registry family keeps the game's order.
+ * GT maps where the game lists some recipes' outputs in a different order at each launch. The outputs of the whole
+ * map are sorted like an NEI page's (DESIGN §6.4); every other registry family keeps the game's order. Which recipes
+ * those are: the ones with an input in `unstableInputs` (a registry name, or one with its meta), or all of them.
  */
-const UNORDERED_OUTPUTS = new Set(
+const UNORDERED_OUTPUTS = new Map(
 	z
 		.strictObject({
 			maps: z.array(
-				z.strictObject({ id: z.string().min(1), reason: z.string().min(1) }),
+				z.strictObject({
+					id: z.string().min(1),
+					unstableInputs: z.union([
+						z.literal("all"),
+						z.array(z.string().min(1)),
+					]),
+					reason: z.string().min(1),
+				}),
 			),
 		})
 		.parse(unorderedData)
-		.maps.map((m) => m.id),
+		.maps.map((m) => [m.id, m.unstableInputs]),
 );
+
+const hasInput = (
+	slots: readonly (raw.Slot | null)[],
+	names: readonly string[],
+): boolean =>
+	slots.some(
+		(s) =>
+			s !== null &&
+			"r" in s.i &&
+			(names.includes(s.i.r) || names.includes(`${s.i.r}@${s.i.m}`)),
+	);
 
 /**
  * Slots where an NEI page draws the current entry of a rotating list instead of a part of the recipe, by handler
@@ -500,9 +519,11 @@ export async function collect(rawDir: string): Promise<Collected> {
 				`gregtech-maps: recipes name map ${r.map}, which has no map record`,
 			);
 		}
+		const unstable = UNORDERED_OUTPUTS.get(canonicalMapId(r.map, release));
 		model.addRecipe(
 			{
 				category: key,
+				gtCategory: r.category,
 				eut: r.eut,
 				ticks: r.ticks,
 				special: r.special,
@@ -512,9 +533,11 @@ export async function collect(rawDir: string): Promise<Collected> {
 			},
 			[
 				...model.orderedSlots("in", r.in),
-				...(UNORDERED_OUTPUTS.has(canonicalMapId(r.map, release))
-					? model.sortedSlots("out", r.out)
-					: model.orderedSlots("out", r.out)),
+				...(unstable === undefined
+					? model.orderedSlots("out", r.out)
+					: model.sortedSlots("out", r.out, {
+							positions: unstable !== "all" && !hasInput(r.in, unstable),
+						})),
 			],
 		);
 	}
@@ -651,13 +674,13 @@ export async function collect(rawDir: string): Promise<Collected> {
 			? [
 					...r.in.flatMap((s) =>
 						s !== null && s.grid !== undefined
-							? [model.slot("in", s.grid, s)]
+							? [model.slot("in", s.grid, s, null)]
 							: [],
 					),
 					...model.sortedSlots(
 						"in",
 						r.in.map((s) => (s?.grid === undefined ? s : null)),
-						9,
+						{ first: 9 },
 					),
 				]
 			: model.sortedSlots("in", r.in);

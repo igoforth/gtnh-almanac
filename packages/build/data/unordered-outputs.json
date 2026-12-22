@@ -2,15 +2,30 @@
   "maps": [
     {
       "id": "gt.recipe.eyeofharmony",
-      "reason": "2.9.3: the output order of all 43 recipes changed between two exports of the same pack (checked 2026-12-20)"
+      "unstableInputs": "all",
+      "reason": "The output order of every recipe changes between same-pack game runs of each of 2.9.0–2.9.3 (8 runs, checked 2026-12-22)."
     },
     {
       "id": "gt.recipe.centrifuge",
-      "reason": "2.9.3: the output order of 35 recipes changed between two exports of the same pack (checked 2026-12-20)"
+      "unstableInputs": [
+        "MagicBees:comb",
+        "MagicBees:propolis",
+        "gendustry:HoneyComb",
+        "computronics:computronics.partsForestry",
+        "gregtech:gt.comb@81"
+      ],
+      "reason": "The output order of these bee product recipes changes between same-pack game runs of each of 2.9.0–2.9.3 (8 runs, checked 2026-12-22); every other recipe kept its order."
     },
     {
       "id": "gt.recipe.multicentrifuge",
-      "reason": "2.9.3: the output order of 35 recipes changed between two exports of the same pack (checked 2026-12-20)"
+      "unstableInputs": [
+        "MagicBees:comb",
+        "MagicBees:propolis",
+        "gendustry:HoneyComb",
+        "computronics:computronics.partsForestry",
+        "gregtech:gt.comb@81"
+      ],
+      "reason": "The output order of these bee product recipes changes between same-pack game runs of each of 2.9.0–2.9.3 (8 runs, checked 2026-12-22); every other recipe kept its order."
     }
   ]
 }

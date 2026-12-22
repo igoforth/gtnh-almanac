@@ -235,7 +235,14 @@ CREATE TABLE slots (
   consumed INTEGER NOT NULL DEFAULT 1 CHECK (consumed IN (0, 1)),
   chance INTEGER CHECK (chance BETWEEN 0 AND 9999),    -- in: chance to be consumed; out/other: chance to appear
   nbt TEXT CHECK (nbt IS NULL OR json_valid(nbt)),     -- NBT that is data, not identity (§6.1); not part of the recipe key
+  position INTEGER,                                    -- index in the game's own list (§6.4); not part of the recipe key
   PRIMARY KEY (recipe, side, slot)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE gt_recipe_categories (                    -- GregTech's RecipeCategory: NEI's handler name for the recipe
+  recipe INTEGER NOT NULL REFERENCES recipes (id),
+  name TEXT NOT NULL,                                  -- the map's name unless GregTech gives the recipe its own page
+  PRIMARY KEY (recipe, name)                           -- merged copies keep each name
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX slots_by_subject ON slots (subject, side);
 
@@ -353,7 +360,8 @@ All key derivation lives in `packages/schema/src/identity/`, with golden tests. 
 
 - **Content key:** `h16(sha256(canonicalJSON(["recipe", category, width, height, eut, ticks, special, extra, slots])))`, where `slots` is `[[side, slot, kind, key, amount, consumed, chance], …]` in stored order and absent values are `null`. `extra` is part of identity. Descriptive data goes in separate tables instead of `extra`.
 - **Slot order:** registry families keep the game's array order, because order can carry meaning (GT assembly line inputs). The slot number is the raw array index, and an empty (`null`) position leaves a gap; for shaped crafting the gap is the shape. NEI grid pages use the grid index 0–8; inputs without one are sorted and numbered from 9. NEI non-grid pages are sorted by `(side, kind, key, amount, consumed, chance)` and renumbered, because NEI's permutation order is not a property of the recipe.
-- **Unstable game order.** Some GT maps build their output arrays in an order that changes from one export to the next, though the slots are the same. On 2.9.3: all 43 `gt.recipe.eyeofharmony` recipes and 35 each in `gt.recipe.centrifuge` and `gt.recipe.multicentrifuge`; inputs were stable everywhere. Maps listed in `packages/build/data/unordered-outputs.json`, each with its reason, have their outputs sorted like an NEI page's. Every other map keeps the game's order, because output position can mean something (distillation tower layers). Gate G7 finds a newly unstable map, because a whole category's keys churn on a re-export. Adding a map to the list changes that map's keys, so it counts as an identity change for that category: the same PR adds a G7 acknowledgement for each active release.
+- **Unstable game order.** Some GT maps build their output arrays in an order that changes from one export to the next, though the slots are the same. In 2.9.0–2.9.3 (two game runs of each, checked 2026-12-22) that is every `gt.recipe.eyeofharmony` recipe and the 45 bee product recipes in each of `gt.recipe.centrifuge` and `gt.recipe.multicentrifuge` in 2.9.0 and 2.9.3; inputs were stable everywhere (checked 2026-12-20). Maps listed in `packages/build/data/unordered-outputs.json`, each with its reason, have their outputs sorted like an NEI page's. Every other map keeps the game's order, because output position can mean something (distillation tower layers). Gate G7 finds a newly unstable map, because a whole category's keys churn on a re-export. Adding a map to the list changes that map's keys, so it counts as an identity change for that category: the same PR adds a G7 acknowledgement for each active release.
+- **Game position.** `slots.position` is the slot's index in the game's own list: GT item slots, then fluid slots, then special items. It equals `slot` where the game's order is kept, and tells the original order where outputs are sorted. It is `NULL` where the order is unknown or changes between launches: NEI pages, the recipes `unordered-outputs.json` names in `unstableInputs`, and merged copies that disagree. It is not part of the key.
 - **Rotating examples.** Some NEI pages draw the current entry of a rotating list next to the recipe: the furnace-like pages show one fuel, and the fuel page shows one smelting recipe. The entry is the same on every recipe of the page and depends on the clock, so it is not part of the recipe, and it gave all 13,486 recipes of five pages new keys on a re-export of 2.9.3. The slots listed in `packages/build/data/rotating-examples.json`, by handler class and raw position, are left out, and the build report notes how many. Adding a page changes its keys, with the same G7 acknowledgements as an unstable order.
 - **Merged outputs.** The bee produce page draws one product as the result and the rest beside it, and which one it is changes from one export to the next. For pages in `packages/build/data/merged-outputs.json`, by handler class, the `other` slots are stored as outputs, which drops the distinction. Adding a page changes its keys, with the same G7 acknowledgements.
 - **Volatile pages.** Some pages draw an example the game picks per export: a material, a colour, a drop amount. Their recipes are stored as exported, but their keys do not survive a re-export, so consumers must not persist them. They are listed in `thresholds.G7.volatile`.
@@ -490,7 +498,7 @@ pointers/<release>.json                          current build: keys, schema, co
 index.json                                       every pointer, ordered by version (§15.3), plus status and schema
 ```
 
-**Retention** (`almanac prune`, run by the index job): per release, keep the raw input behind the current pointer plus the two newest other `gameKey`s and `staticKey`s, and the current build plus the two before it. Packs stay as long as the release stays in the catalog. Estimated cost (unverified): about 27 GB of packs for 20 stables plus about 15 GB of raw input and builds, roughly $0.65/month at R2 storage rates, with free egress (unverified).
+**Retention** (`almanac prune`, run by the index job): per release, keep the current build plus the two before it, the raw input behind each of them, and the raw input of the build this commit's run keys name, which may be rejected so far. Packs stay as long as the release stays in the catalog. Estimated cost (unverified): about 27 GB of packs for 20 stables plus about 15 GB of raw input and builds, roughly $0.65/month at R2 storage rates, with free egress (unverified).
 
 ### 9.3 What lives where
 

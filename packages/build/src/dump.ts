@@ -70,8 +70,13 @@ export const DUMP_TABLES: readonly { table: string; sql: string }[] = [
 	},
 	{
 		table: "slots",
-		sql: `SELECT r.key AS recipe, sl.side, sl.slot, ${ref("s")} AS subject, sl.amount, sl.consumed, sl.chance, sl.nbt
+		sql: `SELECT r.key AS recipe, sl.side, sl.slot, ${ref("s")} AS subject, sl.amount, sl.consumed, sl.chance, sl.nbt, sl.position
       FROM slots sl JOIN recipes r ON r.id = sl.recipe JOIN subjects s ON s.id = sl.subject ORDER BY r.key, sl.side, sl.slot`,
+	},
+	{
+		table: "gt_recipe_categories",
+		sql: `SELECT r.key AS recipe, g.name
+      FROM gt_recipe_categories g JOIN recipes r ON r.id = g.recipe ORDER BY r.key, g.name`,
 	},
 	{
 		table: "tooltips",

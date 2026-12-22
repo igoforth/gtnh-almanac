@@ -25,6 +25,7 @@ import net.minecraftforge.oredict.OreDictionary;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.interfaces.tileentity.RecipeMapWorkable;
+import gregtech.api.recipe.RecipeCategory;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMetadataKey;
 import gregtech.api.recipe.metadata.IRecipeMetadataStorage;
@@ -341,6 +342,8 @@ public final class ReworkEra implements Era {
             .put("special", Integer.valueOf(recipe.mSpecialValue))
             .put("fake", Boolean.valueOf(recipe.mFakeRecipe))
             .put("hidden", Boolean.valueOf(recipe.mHidden));
+        RecipeCategory category = recipe.getRecipeCategory();
+        if (category != null) record.put("category", category.unlocalizedName);
         Json.Obj extra = extra(recipe.getMetadataStorage(), specialClass);
         if (extra != null) record.put("extra", extra);
         return record;

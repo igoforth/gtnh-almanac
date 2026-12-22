@@ -113,7 +113,14 @@ CREATE TABLE slots (
   consumed INTEGER NOT NULL DEFAULT 1 CHECK (consumed IN (0, 1)),
   chance INTEGER CHECK (chance BETWEEN 0 AND 9999),
   nbt TEXT CHECK (nbt IS NULL OR json_valid(nbt)),
+  position INTEGER,                                     -- index in the game's own list; NULL when that order is unknown or changes between launches
   PRIMARY KEY (recipe, side, slot)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE gt_recipe_categories (                     -- GregTech's RecipeCategory: NEI's handler name for the recipe
+  recipe INTEGER NOT NULL REFERENCES recipes (id),
+  name TEXT NOT NULL,                                   -- the recipe map's name unless GregTech gives the recipe its own page; merged copies keep each name
+  PRIMARY KEY (recipe, name)
 ) STRICT, WITHOUT ROWID;
 
 -- M5 (DESIGN §5.3): client and Chisel data. Additive, so user_version stays.

@@ -12,6 +12,21 @@
 | M8 remaining registry domains | complete for 2.9.0–2.9.3 | The owner dropped further work on 2.4.0–2.8.4 (2026-12-21). |
 | M9 languages and search | dropped | The owner keeps names in English (2026-12-21); DESIGN §18 M9 has the measurements. |
 
+## Plan sharing facts: recipe category and output position (not yet exported, 2026-12-22)
+
+Turning a production plan into the in-game planner's format needs two facts about GregTech recipes. Neither is part of a
+recipe's key, and `user_version` stays.
+
+- **Category:** table `gt_recipe_categories`, from `GTRecipe.getRecipeCategory()`. NEI finds a recipe by this name, e.g.
+  `gt.recipe.category.macerator_recycling`. Compiled, but not run in a game yet: the next export fills it.
+- **Position:** `slots.position`, the index in the game's own list, for the three maps whose outputs are sorted.
+- **Unstable recipes:** in the eight stored game runs of 2.9.0–2.9.3, only bee product recipes and the Eye of Harmony
+  change their output order. Their `position` is `NULL`.
+- **Checked:** 2.9.0 and 2.9.3 rebuilt from stored raw input have the same recipe keys and slots as their published
+  builds.
+- **Fixed on the way:** the index job pruned the raw input of a build rejected in the same run. The current builds of
+  2.9.0–2.9.3 were published after that, so their raw game input is gone; the next export stores new input.
+
 ## Planner facts: radiation and bee specialties (published for 2.9.0–2.9.3, 2026-12-22)
 
 The production planner in alu needs two facts the exporter skipped.

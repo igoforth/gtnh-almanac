@@ -55,6 +55,8 @@ export const GtRecipeRecord = z.strictObject({
 	fake: z.boolean(),
 	/** `mHidden`. */
 	hidden: z.boolean(),
+	/** `RecipeCategory.unlocalizedName`: NEI's handler name for the recipe. Not identity. */
+	category: z.string().min(1).optional(),
 	/** Family fields that are identity, e.g. `fusionStartupEu`. */
 	extra: Extra.optional(),
 });
