@@ -238,6 +238,14 @@ export async function runExport(id: string, o: ExportOptions): Promise<void> {
 				`${release.id}: rejected build ${keys.buildKey} lacks its files`,
 			);
 		await pullFile(store, data, join(buildDir, "data.sqlite"));
+		const images = rejected.files?.["images.sqlite"];
+		if (rejected.images !== undefined) {
+			if (images === undefined)
+				throw new Error(
+					`${release.id}: rejected build ${keys.buildKey} lacks its images`,
+				);
+			await pullFile(store, images, join(buildDir, rejected.images.file));
+		}
 		await store.download(keysFile.key, join(buildDir, "keys.jsonl.zst"));
 	} else {
 		await buildRelease({

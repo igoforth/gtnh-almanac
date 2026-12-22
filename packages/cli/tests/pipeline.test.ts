@@ -6,6 +6,7 @@ import {
 	readdir,
 	readFile,
 	rename,
+	rm,
 	writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -290,5 +291,22 @@ describe("publish, reject, index (DESIGN §18 M4)", () => {
 		const pointer = await readPointer(openStore(), release.id);
 		expect(pointer?.buildKey).toBe(first.buildKey);
 		expect(pointer?.previous).toEqual([second.buildKey]);
+	});
+
+	it("re-runs only the gates of a rejected build whose acknowledgements changed, and publishes it", async () => {
+		await rm(join(root, "work"), { recursive: true, force: true });
+		await runExport(release.id, {
+			catalogDir,
+			stage: "auto",
+			force: false,
+			expect: "gate",
+		});
+		expect(process.exitCode ?? 0).toBe(0);
+		const pointer = await readPointer(openStore(), release.id);
+		expect(pointer?.buildKey).toBe(second.buildKey);
+		expect(Object.keys(pointer?.files ?? {}).sort()).toEqual([
+			"data.sqlite",
+			"images.sqlite",
+		]);
 	});
 });
