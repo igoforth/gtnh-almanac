@@ -61,6 +61,13 @@ describe("raw record schemas", () => {
 			[
 				"blocks",
 				"chisel",
+				"cropsnh-crops",
+				"forestry-bees",
+				"gregtech-overclocks",
+				"gregtech-veins",
+				"ic2-crops",
+				"kubatech-mobs",
+				"thaumcraft",
 				"crafting",
 				"fluid-icons",
 				"fluids",

@@ -280,6 +280,102 @@ CREATE TABLE guide_pages (                              -- GuideNH pages: assets
   PRIMARY KEY (book, path, lang)
 ) STRICT, WITHOUT ROWID;
 
+-- M8 (DESIGN §5.3): GregTech's ore generation. Additive, so user_version stays.
+CREATE TABLE dimensions (
+  dim TEXT PRIMARY KEY,                                 -- internal name
+  abbr TEXT NOT NULL,
+  name TEXT NOT NULL,
+  tier TEXT NOT NULL                                    -- GregTech's tier label key
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE ore_veins (
+  vein TEXT PRIMARY KEY,                                -- GregTech's ore mix name
+  name TEXT NOT NULL,                                   -- en_US
+  weight INTEGER NOT NULL,                              -- the chance in a dimension is weight over the sum of its veins' weights
+  size INTEGER NOT NULL, density INTEGER NOT NULL,
+  min_y INTEGER NOT NULL, max_y INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE vein_members (
+  vein TEXT NOT NULL REFERENCES ore_veins (vein),
+  role TEXT NOT NULL CHECK (role IN ('primary', 'secondary', 'between', 'sporadic')),
+  material TEXT NOT NULL,                               -- GregTech's internal material name
+  subject INTEGER REFERENCES subjects (id),             -- the ore in the first stone it generates in; NULL when it has no block
+  PRIMARY KEY (vein, role)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE vein_dimensions (
+  vein TEXT NOT NULL REFERENCES ore_veins (vein),
+  dim TEXT NOT NULL,                                    -- dimensions.dim, or a name the ore plugin does not register
+  min_y INTEGER NOT NULL, max_y INTEGER NOT NULL,       -- in this dimension
+  PRIMARY KEY (vein, dim)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE small_ores (
+  small TEXT PRIMARY KEY,                               -- GregTech's generator name
+  material TEXT NOT NULL,
+  min_y INTEGER NOT NULL, max_y INTEGER NOT NULL,
+  per_chunk INTEGER NOT NULL                            -- tries per chunk
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE small_ore_dimensions (
+  small TEXT NOT NULL REFERENCES small_ores (small),
+  dim TEXT NOT NULL,                                    -- as vein_dimensions.dim
+  PRIMARY KEY (small, dim)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE small_ore_drops (
+  small TEXT NOT NULL REFERENCES small_ores (small),
+  subject INTEGER NOT NULL REFERENCES subjects (id),    -- a possible drop
+  PRIMARY KEY (small, subject)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE underground_fluids (
+  dim TEXT NOT NULL REFERENCES dimensions (dim),
+  fluid INTEGER NOT NULL REFERENCES subjects (id),
+  chance INTEGER NOT NULL CHECK (chance BETWEEN 0 AND 10000),  -- 1/10000 among the dimension's fluids, rounded down
+  min_amount INTEGER NOT NULL, max_amount INTEGER NOT NULL,    -- L
+  PRIMARY KEY (dim, fluid)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE mob_drops (                                -- what a kubatech:mobs output slot carries besides item, amount and chance
+  recipe INTEGER NOT NULL REFERENCES recipes (id),
+  slot INTEGER NOT NULL,                                -- slots.slot, side 'out'
+  type TEXT NOT NULL,                                   -- Normal, Rare, Additional, Infernal
+  looting INTEGER NOT NULL, player_only INTEGER NOT NULL, variable INTEGER NOT NULL,
+  enchant INTEGER,                                      -- level of the random enchantment
+  damages TEXT CHECK (damages IS NULL OR json_valid(damages)),          -- [[damage, weight], ...]
+  conditions TEXT CHECK (conditions IS NULL OR json_valid(conditions)), -- what changes the chance: mod class and fields
+  PRIMARY KEY (recipe, slot)
+) STRICT, WITHOUT ROWID;
+
+-- Which machine a profile's numbers hold for; every profile is one recipe at a time, no parallels, no other bonus:
+--   standard        a machine with normal overclocks
+--   perfect         the Large Chemical Reactor's perfect overclocks
+--   ebf-heat        an Electric Blast Furnace with the row's coil: heat discount and heat overclocks
+--   pyrolyse-coil   a Pyrolyse Oven with the row's coil: the coil changes the duration
+--   cracker-coil    an Oil Cracker with the row's coil: the coil lowers the EU/t
+CREATE TABLE overclock_profiles (                       -- the overclock rule of a GregTech category's recipes
+  category INTEGER PRIMARY KEY REFERENCES categories (subject),
+  profile TEXT NOT NULL CHECK (profile IN ('standard', 'perfect', 'ebf-heat', 'pyrolyse-coil', 'cracker-coil'))
+) STRICT;
+
+CREATE TABLE overclocks (                               -- GregTech's OverclockCalculator, once per distinct input
+  profile TEXT NOT NULL, eut INTEGER NOT NULL, ticks INTEGER NOT NULL,
+  heat INTEGER NOT NULL,                                -- recipe heat in K; 0 outside ebf-heat
+  coil TEXT NOT NULL,                                   -- HeatingCoilLevel; '' when the rule has no coil
+  tier INTEGER NOT NULL,                                -- voltage tier, 0 = ULV
+  out_ticks INTEGER NOT NULL, out_eut INTEGER NOT NULL,
+  PRIMARY KEY (profile, eut, ticks, heat, coil, tier)
+) STRICT, WITHOUT ROWID;
+
+CREATE VIEW recipe_overclocks AS
+  SELECT r.id AS recipe, o.tier, o.out_ticks AS ticks, o.out_eut AS eut, o.profile, NULLIF(o.coil, '') AS config_key
+  FROM recipes r JOIN overclock_profiles p ON p.category = r.category
+  JOIN overclocks o ON o.profile = p.profile AND o.eut = r.eut AND o.ticks = r.ticks
+    AND o.heat = CASE WHEN p.profile = 'ebf-heat' THEN r.special ELSE 0 END
+  WHERE r.display_only = 0;
+
 CREATE VIEW item_view AS
   SELECT s.key AS item, i.registry, i.meta, i.mod_id, i.in_nei, n.name AS name_en
   FROM items i JOIN subjects s ON s.id = i.subject

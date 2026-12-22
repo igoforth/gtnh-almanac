@@ -1,7 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { APPLICATION_ID, raw, SCHEMA_VERSION } from "@gtnh-almanac/schema";
+import {
+	APPLICATION_ID,
+	naturalKey,
+	raw,
+	SCHEMA_VERSION,
+} from "@gtnh-almanac/schema";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type BuildReport, buildRelease } from "../src/build.ts";
 import { canonicalMapId } from "../src/collect.ts";
@@ -26,7 +31,7 @@ const slotsOf = (key: string) =>
 	);
 const recipesIn = (category: string) =>
 	all(
-		"SELECT r.key, r.eut, r.ticks, r.copies, r.display_only, r.hidden, r.width, r.height, r.extra FROM recipes r JOIN subjects c ON c.id = r.category WHERE c.key = ? ORDER BY r.ticks, r.key",
+		"SELECT r.key, r.natural, r.eut, r.ticks, r.copies, r.display_only, r.hidden, r.width, r.height, r.extra FROM recipes r JOIN subjects c ON c.id = r.category WHERE c.key = ? ORDER BY r.ticks, r.key",
 		category,
 	);
 
@@ -366,6 +371,107 @@ describe("the fixture build", () => {
 		expect(await keysOf(false, false)).toEqual(first);
 	});
 
+	it("writes ore veins, small ores and underground fluids with their dimensions", () => {
+		const all = (sql: string) =>
+			db
+				.prepare(sql)
+				.all()
+				.map((r) => Object.values(r));
+		expect(all("SELECT vein, name, weight, min_y FROM ore_veins")).toEqual([
+			["ore.mix.iron", "Iron Vein", 120, 10],
+		]);
+		expect(
+			all(
+				"SELECT v.role, v.material, s.key FROM vein_members v LEFT JOIN subjects s ON s.id = v.subject ORDER BY v.role",
+			),
+		).toEqual([
+			["primary", "Iron", "minecraft:iron_ore@0"],
+			["sporadic", "Mystery", null],
+		]);
+		expect(
+			all("SELECT dim, min_y, max_y FROM vein_dimensions ORDER BY dim"),
+		).toEqual([
+			["Moon", 10, 40],
+			["Overworld", 5, 60],
+		]);
+		expect(
+			all(
+				"SELECT d.small, d.dim, s.key FROM small_ore_dimensions d JOIN small_ore_drops p ON p.small = d.small JOIN subjects s ON s.id = p.subject",
+			),
+		).toEqual([["ore.small.iron", "Overworld", "minecraft:iron_ingot@0"]]);
+		expect(
+			all(
+				"SELECT u.dim, s.key, u.chance, u.max_amount FROM underground_fluids u JOIN subjects s ON s.id = u.fluid",
+			),
+		).toEqual([["Moon", "steam", 3333, 700]]);
+	});
+
+	it("writes Thaumcraft recipes with aspects and research in extra", () => {
+		const [arcane] = recipesIn("thaumcraft:arcane");
+		expect([arcane?.width, arcane?.height, arcane?.extra]).toEqual([
+			2,
+			1,
+			'{"aspect.ignis":5,"aspect.ordo":2,"research":"BASIC"}',
+		]);
+		expect(recipesIn("thaumcraft:infusion")[0]?.extra).toBe(
+			'{"aspect.terra":16,"instability":3,"research":"INFUSE"}',
+		);
+		// The essentia of example:unseen is left out: nothing else knows the item.
+		expect(recipesIn("thaumcraft:essentia-smelting")).toHaveLength(1);
+		expect(
+			all("SELECT 1 FROM items WHERE registry = 'example:unseen'"),
+		).toEqual([]);
+	});
+
+	it("keys bees, crops and mobs by their game name", () => {
+		const [bee] = recipesIn("forestry:bees");
+		expect([bee?.key, bee?.natural, bee?.ticks]).toEqual([
+			naturalKey("forestry:bees", "forestry.speciesForest"),
+			"forestry.speciesForest",
+			550,
+		]);
+		expect(
+			slotsOf(bee?.key as string).map((s) => [s.side, s.slot, s.key, s.chance]),
+		).toEqual([
+			["in", 0, "minecraft:dirt@0", null],
+			["other", 0, "minecraft:iron_ingot@0", 100],
+			["out", 0, "minecraft:dirt@0", 500],
+			["out", 1, "minecraft:sand@0", 3000],
+		]);
+		expect(recipesIn("ic2:crops")[0]?.natural).toBe("IC2:wheat");
+		const [crop] = recipesIn("cropsnh:crops");
+		expect(crop?.natural).toBe("cropsnh:oreberry");
+		// Seed 0, soil 1 (none here), block under it 2.
+		expect(
+			slotsOf(crop?.key as string)
+				.filter((s) => s.side === "in")
+				.map((s) => [s.slot, s.key, s.consumed]),
+		).toEqual([
+			[0, "minecraft:iron_ingot@0", 0],
+			[2, "minecraft:dirt@0", 0],
+		]);
+		expect(
+			all(
+				"SELECT r.natural, d.slot, d.type, d.looting, d.enchant, d.damages, d.conditions FROM mob_drops d JOIN recipes r ON r.id = d.recipe ORDER BY d.slot",
+			).map((r) => Object.values(r)),
+		).toEqual([
+			["Zombie", 0, "Rare", 1, null, null, '["NonPlayerEntity"]'],
+			["Zombie", 1, "Normal", 0, 30, "[[0,1]]", null],
+		]);
+	});
+
+	it("joins overclocks to the recipes that share their input", () => {
+		const [centrifuge] = recipesIn("gt:gt.recipe.centrifuge");
+		expect(
+			all(
+				"SELECT r.key, o.tier, o.ticks, o.eut, o.config_key FROM recipe_overclocks o JOIN recipes r ON r.id = o.recipe ORDER BY r.key, o.tier",
+			).map((r) => Object.values(r)),
+		).toEqual([
+			[centrifuge?.key, 0, 128, 5, null],
+			[centrifuge?.key, 1, 64, 20, null],
+		]);
+	});
+
 	it("keeps NEI grid positions and numbers the rest from 9", () => {
 		const [station] = recipesIn(
 			"nei:craftingstation/tconstruct.plugins.nei.CraftingStationHandler",
@@ -391,17 +497,24 @@ describe("the fixture build", () => {
 			"SELECT s.key, c.source, c.family FROM categories c JOIN subjects s ON s.id = c.subject ORDER BY s.key",
 		).map((r) => r.key);
 		expect(categories).toEqual([
+			"cropsnh:crops",
+			"forestry:bees",
 			"gt:gt.recipe.assembler",
 			"gt:gt.recipe.centrifuge",
 			"gt:gt.recipe.dieselgeneratorfuels",
 			"gt:gt.recipe.fusionreactor",
 			"gt:gt.recipe.orphanmap",
+			"ic2:crops",
+			"kubatech:mobs",
 			"minecraft:crafting",
 			"minecraft:smelting",
 			"nei:codechicken.nei.recipe.FuelRecipeHandler/fuel",
 			"nei:com.example.nei.MachineHandler/machine/macerator",
 			"nei:com.example.nei.MachineHandler/machine/pulverizer",
 			"nei:craftingstation/tconstruct.plugins.nei.CraftingStationHandler",
+			"thaumcraft:arcane",
+			"thaumcraft:essentia-smelting",
+			"thaumcraft:infusion",
 		]);
 		expect(report.crossCheck?.families).toEqual({
 			"minecraft:crafting": { server: 3, nei: 1 },
@@ -463,7 +576,7 @@ describe("the fixture build", () => {
 			collector: "nei-recipes",
 			status: "partial",
 		});
-		expect(rows.length).toBe(20);
+		expect(rows.length).toBe(27);
 		expect(
 			JSON.parse(await readFile(join(out, "report.json"), "utf8")).contentHash,
 		).toBe(report.contentHash);

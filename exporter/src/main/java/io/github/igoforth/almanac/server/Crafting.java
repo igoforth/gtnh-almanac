@@ -143,7 +143,8 @@ public final class Crafting implements Collector {
         return slots;
     }
 
-    private static Json.Obj slot(Object input, OreNames ores, Skips dropped) {
+    /** One input as the game holds it: a stack, or the member list of an ore name; {@code null} stays empty. */
+    static Json.Obj slot(Object input, OreNames ores, Skips dropped) {
         if (input == null) return null;
         if (input instanceof ItemStack) return Forms.slot(Forms.stack((ItemStack) input));
         if (input instanceof List) {

@@ -37,6 +37,25 @@ export const SOURCES: readonly Source[] = [
 	},
 	{ domain: "Chisel groups", side: "server", collector: "chisel" },
 	{
+		domain: "ore veins, small ores, underground fluids",
+		side: "server",
+		collector: "gregtech-veins",
+	},
+	{
+		domain: "Thaumcraft recipes and essentia",
+		side: "server",
+		collector: "thaumcraft",
+	},
+	{ domain: "bees", side: "server", collector: "forestry-bees" },
+	{ domain: "IC2 crops", side: "server", collector: "ic2-crops" },
+	{ domain: "CropsNH crops", side: "server", collector: "cropsnh-crops" },
+	{ domain: "mob drops", side: "server", collector: "kubatech-mobs" },
+	{
+		domain: "overclock variants",
+		side: "server",
+		collector: "gregtech-overclocks",
+	},
+	{
 		domain: "tooltips (plain/Shift/Ctrl)",
 		side: "client",
 		collector: "tooltips",

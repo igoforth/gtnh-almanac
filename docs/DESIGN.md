@@ -92,8 +92,8 @@ Each category of data comes from exactly one source. The builder enforces this t
 | GT recipe maps, recipes, catalysts | Registry `RecipeMap` (server) | oracle | Full fields (long EU/t, special value, input/output chance, non-consumed, alternatives, fluid alternatives, fusion EU, catalysts with multiblock flag); the server is where recipes run | NEI GT pages: per-map counts and keys compared in G5 |
 | Vanilla/Forge crafting | Registry `CraftingManager` (server) | oracle, with the SRG fix | Exact shape and unbounded ore inputs | NEI crafting pages compared in G5 |
 | Furnace | Registry `FurnaceRecipes` (server) | oracle | Exact | NEI smelting page compared in G5 |
-| Thaumcraft arcane/crucible/infusion/essentia smelting | Registry `ThaumcraftApi` (server) | oracle | Aspects and research keys | NEI Thaumcraft pages compared in G5 |
-| Forestry bees, IC2 crops, CropsNH crops, EEC mob drops | Registries (server) | oracle | Mechanics data (raw chances, cycle ticks, drop modifiers) | NEI bee/crop pages compared by count |
+| Thaumcraft arcane/crucible/infusion/essentia smelting | Registry `ThaumcraftApi` (server) | oracle | Aspects and research keys | The NEI pages stay as well until the owner decides otherwise; counts compared by hand (M8) |
+| Forestry bees, IC2 crops, CropsNH crops, EEC mob drops | Registries (server) | oracle | Mechanics data (raw chances, cycle ticks, drop modifiers) | As for Thaumcraft |
 | Ore veins, small ores, underground fluids | `gtneioreplugin.util` helpers (server) | oracle | Only source | — |
 | Every other NEI page | NEI (client) | alu | Only source; covers every mod uniformly | — |
 | Catalysts of NEI pages | NEI catalysts (client) | alu | What NEI shows under the tab | — |
@@ -250,7 +250,7 @@ These are defined in the milestone that fills them. Columns follow §5.1, and th
 
 - M5: `tooltips (subject, lang, mode CHECK IN ('plain','shift','ctrl'), lines JSON, PK (subject, lang, mode))`, `structures (controller subject, tier, …)` ported from alu's `structures.jsonl`, `carving_groups (grp, ore)` and `carving_members (grp, subject)`, `blocks (subject, color, light, falls, texture, texture_top)`.
 - M6 (`packages/schema/src/ddl.ts` holds the definitions): `quest_lines`, `quests`, `quest_line_members` (x, y and alu's order within a chapter), `quest_prerequisites`, `quest_tasks` and `quest_task_items`, `quest_rewards` and `quest_reward_items` (item references are subjects), `quest_text (quest, lang, title, description, source)`, `quest_line_text`, and `guide_pages (book, path, lang, title, parent, position, icon, items, quests, categories, author, date, markdown, source)`. Raw static records keep facts as written; the builder applies alu's cleaning and defaults. `images.sqlite.block_textures` holds every block texture of the pack as `<domain>:<path>` (domain lowercased), one 16 px tile per frame stacked top to bottom, with `frames` from the `.mcmeta` (24,631 on 2.9.3, 1,562 animated).
-- M8: `recipe_overclocks (recipe, tier, ticks, eut, profile, config_key)`, `ore_veins`, `vein_members`, `vein_dimensions`, `small_ores`, `underground_fluids`. Bees, crops and mob drops are recipe families with natural keys (§6.5).
+- M8: `overclock_profiles` (category → rule) and `overclocks` (GregTech's result per distinct rule, EU/t, ticks, heat, coil and voltage tier), with the view `recipe_overclocks (recipe, tier, ticks, eut, profile, config_key)` joining them to recipes: 295,000 stored rows stand for 2.6 million on 2.9.3. `mob_drops` holds what a mob's output slot carries besides item, amount and chance. Also in `packages/schema/src/ddl.ts`, `dimensions`, `ore_veins`, `vein_members`, `vein_dimensions`, `small_ores`, `small_ore_dimensions`, `small_ore_drops` and `underground_fluids`. A vein's chance in a dimension is its `weight` over the sum of the weights there, so no rounded number is stored. Bees, crops and mob drops are recipe families with natural keys (§6.5).
 - M9: `search_cjk USING fts5 (grams, kind UNINDEXED, key UNINDEXED, lang UNINDEXED, tokenize = 'unicode61')`. `grams` holds each CJK run of a name split into overlapping bigrams plus single characters, space-separated; the consumer splits its query the same way. This closes the trigram gap for 1–2 character CJK queries: 钢, 钢板, 熔融钢 and 马达 all matched as expected on Node 24.22.2 (checked 2026-12-20). `quest_text` and `guide_pages` rows for other languages, with `source`.
 
 ### 5.4 `images.sqlite`
@@ -365,7 +365,7 @@ All key derivation lives in `packages/schema/src/identity/`, with golden tests. 
 
 ### 6.5 Natural keys
 
-Bees (`species uid`), IC2 crops (`owner:name`), CropsNH crops (`id`) and EEC mob drops (entity key) are identified by their game name: `h16(sha256(canonicalJSON(["natural", category, naturalKey])))`, with `recipes.natural` holding the name. Their numbers can change between releases while the key stays, and `recipe_changes` records `changed`. Ore veins, small ores and underground fluids are keyed by vein name or by `dimension:fluid` in their own tables.
+Bees (`species uid`), IC2 crops (`owner:name`), CropsNH crops (`id`) and EEC mob drops (entity key) are identified by their game name: `h16(sha256(canonicalJSON(["natural", category, naturalKey])))`, with `recipes.natural` holding the name. Their numbers can change between releases while the key stays, and `recipe_changes` records `changed`; for that, `keys.jsonl.zst` carries a content hash after the family key of each of these recipes. Ore veins, small ores and underground fluids are keyed by vein name or by `dimension:fluid` in their own tables.
 
 ### 6.6 Quests and guide
 
@@ -644,10 +644,10 @@ Compile against Forge, plus `compileOnly` NotEnoughItems (alu pins `2.8.171-GTNH
 | `crafting` | `CraftingManager` (shaped, shapeless, ore variants; width and height through MCP+SRG names; ore inputs resolved to names by list identity with `OreDictionary.getOres(name)`, then by an exact member match (unverified technique)) | M3 |
 | `smelting` | `FurnaceRecipes.smelting()` | M3 |
 | `chisel` | `CarvingUtils` | M5 |
-| `thaumcraft` | `ThaumcraftApi` collections, essentia smelting | M8 |
-| `forestry-bees`, `ic2-crops`, `cropsnh-crops`, `kubatech-mobs` | As in the oracle's adapters | M8 |
-| `gregtech-veins` | `GT5OreLayerHelper`, `GT5OreSmallHelper`, `GT5UndergroundFluidHelper` | M8 |
-| `gregtech-overclocks` | `OverclockCalculator` by reflection, coil profiles | M8 |
+| `thaumcraft` | `ThaumcraftApi.getCraftingRecipes()`: arcane, crucible, infusion and infusion enchanting; and `objectTags` with bonus aspects as `essentia-smelting`. Aspects, research and instability go in `extra` (`aspect.<tag>`). The builder keeps essentia only for items another source has | M8 |
+| `forestry-bees`, `ic2-crops`, `cropsnh-crops`, `kubatech-mobs` | The mods' registries by reflection, one record per entry. An IC2 card computes its drop in code, often at random, so IC2 crops carry no drops. Bees carry the species' default princess (`in` 0) lifespan in cycles and speed (1/10000), which is not multiplied into the chances. CropsNH crops carry the seed, soil and block under it (`in` 0, 1, 2, so an absent one leaves a gap), growth cycle ticks and the pack's growth multiplier (1/10000); `growth_duration` is in growth points, and `requirements` holds NEI's own sentences. gtnh-planner's bee and crop maths read these facts. A CropsNH weight of 10000 or more always drops, as in `TileEntityCropSticks.harvest`. A mob drop's conditions are the mod's class and field values, because their text exists only on a client | M8 |
+| `gregtech-veins` | `DimensionHelper`, `GT5OreLayerHelper`, `GT5OreSmallHelper`, `GT5UndergroundFluidHelper` in `gtneioreplugin.util`, by reflection; the collector fills the helpers itself, because only NEI does so otherwise (2.9.3, checked 2026-12-21; older releases unverified) | M8 |
+| `gregtech-overclocks` | `OverclockCalculator` by reflection, once per distinct input. Rules by map, from the oracle: `ebf-heat`, `pyrolyse-coil`, `cracker-coil`, `perfect` (large chemical reactor), else `standard` | M8 |
 
 ### 12.4 Client collectors
 
@@ -749,7 +749,7 @@ The `store` environment can deploy only from `main`. It holds `CFFS_GATEWAY_URL`
 | G1 completion | Every side listed in `thresholds.G1.sides`, plus every side that left a `run.json`, wrote `done` with `status: ok`. Every collector is `complete`, or `absent` where its mod is not loaded (`thresholds.G1.collectorMods`), or `partial` only for collectors marked partial-tolerant (`nei-recipes`), with `categories.truncated` set | hard |
 | G2 integrity | Raw rows pass zod: 0 invalid rows for registry collectors, ≤0.1% for NEI collectors. `PRAGMA integrity_check = 'ok'`. `foreign_key_check` is empty. No key collisions (§6.4) and no category collisions (§6.3). No runtime numeric ids: no `neiFluidDisplay` or other fluid-display items in slots. `application_id` and `user_version` are set | hard |
 | G3 same-release regression (vs S) | Per category, recipes ≥ 99.5% of S, and no category of S missing. Items ≥ 99.9% of S. English name coverage ≥ S − 0.1 pp. Icon coverage ≥ S − 0.5 pp. Tooltip coverage ≥ S − 1 pp | hard |
-| G4 neighbour sanity (vs P) | Total recipes within ±15% of P. At most 5 of P's categories missing. Items within ±10% | hard |
+| G4 neighbour sanity (vs P) | Total recipes within ±15% of P, without the M8 registry families when P was exported without them. At most 5 of P's categories missing. Items within ±10% | hard |
 | G5 cross-source | Per GT map, server recipes compared with NEI GT page recipes by comparison key (§6.4); recipes GT hides from NEI (`hidden`) are counted apart and left out. Crafting and smelting counts compared with their NEI pages. Computed by the builder while it reads NEI pages, into `report.crossCheck`; skipped when the client side did not run | report; hard only when NEI has a page for a map with server recipes NEI could show, and drew none on it. GT shows some maps only through another (2.9.3: `gt.recipe.cuttingsaw` through `gt.recipe.fakecuttingsaw`) or not at all; those are notes |
 | G6 determinism | Rebuilding the same raw input gives the same `content_hash`. Shuffling the input order gives the same hash | CI test on fixtures (`pnpm test`), plus `almanac export --stage build --verify` on dispatch |
 | G7 key stability | When `packKey` equals S's and `user_version` is unchanged: per category, at least 99.5% of S's recipe keys are still present, or 100% when `gameKey` and `staticKey` also equal S's. Added keys are reported, never failed. The categories in `thresholds.G7.volatile` (§6.4) are only reported, unless `gameKey` and `staticKey` equal S's. This is the gate against id churn on a re-export of the same pack | hard |
@@ -930,11 +930,11 @@ Then add `almanac emit packdata` (§16). **Done when**, with the packdata emitte
 
 ### M7: backfill and dailies
 
-Activate 2.9.0–2.9.2, then each older line. For each line, add the GT era adapter, fix the aliases, move `enabledFrom` down and land the first green build. Add `daily.yml`. Settle Q4 and Q7. **Done when** all 20 stables are `active` and green.
+Activate 2.9.0–2.9.2, then each older line. For each line, add the GT era adapter, fix the aliases, move `enabledFrom` down and land the first green build. Add `daily.yml`. Settle Q4 and Q7. **Done when** all 20 stables are `active` and green. Closed on 2026-12-21 short of that, by the owner's decision: 14 stables are published, and `docs/STATUS.md` lists the limitations.
 
 ### M8: remaining registry domains
 
-Thaumcraft, bees, crops, mobs, veins, overclocks.
+Thaumcraft, bees, crops, mobs, veins, overclocks. `emit packdata` leaves the Thaumcraft, bee, crop and mob families out, because their NEI pages are in packdata already.
 
 ### M9: languages and search
 

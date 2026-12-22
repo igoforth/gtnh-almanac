@@ -1,0 +1,1 @@
+{"key":"cropsnh:oreberry","in":[{"i":{"r":"minecraft:iron_ingot","m":0,"n":1},"consumed":false},null,{"i":{"any":[{"r":"minecraft:dirt","m":0,"n":1}],"n":1},"consumed":false}],"out":[{"i":{"r":"minecraft:iron_ore","m":0,"n":1},"chance":10000}],"other":[],"extra":{"tier":2}}

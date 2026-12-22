@@ -20,6 +20,15 @@ const sortedCategories = (report: BuildReport) =>
 const within = (value: number, base: number, tolerance: number) =>
 	base === 0 ? value === 0 : Math.abs(value - base) <= tolerance * base;
 
+/** Category prefixes of the registry families that builds published before milestone M8 were exported without. */
+const LATER_FAMILIES = [
+	"thaumcraft:",
+	"forestry:bees",
+	"ic2:crops",
+	"cropsnh:crops",
+	"kubatech:mobs",
+];
+
 /**
  * The neighbour checks of G4, against any baseline. Subjects: `recipes` (total count), `missing-categories`
  * (how many of the baseline's categories are gone), `items`.
@@ -31,8 +40,20 @@ function neighbourChecks(
 	label: string,
 	thresholds: Thresholds["G4"],
 ): void {
-	const recipes = candidate.counts.recipes;
+	// A family the exporter reads now and did not read for the baseline is no change of the pack. A family that
+	// is gone still counts.
+	const unread = LATER_FAMILIES.filter(
+		(family) => !sortedCategories(base).some((c) => c.startsWith(family)),
+	);
+	const added = sortedCategories(candidate)
+		.filter((c) => unread.some((family) => c.startsWith(family)))
+		.reduce((n, c) => n + (recipeCount(candidate, c) ?? 0), 0);
+	const recipes = candidate.counts.recipes - added;
 	const baseRecipes = base.counts.recipes;
+	if (added > 0)
+		findings.note(
+			`recipes: ${added} recipes of families ${label} was exported without are not compared`,
+		);
 	if (!within(recipes, baseRecipes, thresholds.recipesChange))
 		findings.fail(
 			"recipes",

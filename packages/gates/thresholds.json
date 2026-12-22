@@ -5,6 +5,13 @@
       "gregtech-maps": "gregtech",
       "nei-*": "NotEnoughItems",
       "chisel": "chisel",
+      "gregtech-veins": "gregtech",
+      "gregtech-overclocks": "gregtech",
+      "thaumcraft": "Thaumcraft",
+      "forestry-bees": "Forestry",
+      "ic2-crops": "IC2",
+      "cropsnh-crops": "cropsnh",
+      "kubatech-mobs": "kubatech",
       "structures": "structurelib",
       "quests": "betterquesting",
       "guide": "guidenh"

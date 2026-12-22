@@ -16,7 +16,7 @@ import { writeIcons } from "./icons.ts";
 import { itemTable, writeItems } from "./items.ts";
 import { QUEST_TABLES, writeQuests } from "./quests.ts";
 import { writeRecipes } from "./recipes.ts";
-import { PRIMARY_LANG, Source } from "./source.ts";
+import { FAMILIES_ON_NEI_PAGES, PRIMARY_LANG, Source } from "./source.ts";
 import { writeStructures } from "./structures.ts";
 import { writeTextures } from "./textures.ts";
 import { Tooltips, writeTooltips } from "./tooltips.ts";
@@ -122,7 +122,8 @@ function emit(
 	const forms = new Forms(src, items);
 	const handlers = new HandlerTable(src, forms);
 	const { recipes } = src.data
-		.prepare("SELECT count(*) AS recipes FROM recipes WHERE hidden = 0")
+		.prepare(`SELECT count(*) AS recipes FROM recipes WHERE hidden = 0
+			 AND category NOT IN (SELECT subject FROM categories WHERE family IN ${FAMILIES_ON_NEI_PAGES})`)
 		.get() as { recipes: number };
 	const nei: Record<string, unknown> = {
 		format: 1,

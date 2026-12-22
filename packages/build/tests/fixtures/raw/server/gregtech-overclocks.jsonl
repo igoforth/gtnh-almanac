@@ -1,0 +1,3 @@
+{"type":"profile","map":"gt.recipe.centrifuge","profile":"standard"}
+{"type":"overclock","profile":"standard","eut":5,"ticks":128,"heat":0,"tiers":[[0,128,5],[1,64,20]]}
+{"type":"overclock","profile":"ebf-heat","eut":5,"ticks":128,"heat":1500,"coil":"LV","tiers":[[1,128,5]]}

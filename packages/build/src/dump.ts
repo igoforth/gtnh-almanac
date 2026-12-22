@@ -93,6 +93,56 @@ export const DUMP_TABLES: readonly { table: string; sql: string }[] = [
       FROM carving_members cm JOIN subjects s ON s.id = cm.subject ORDER BY cm.grp, s.kind, s.key`,
 	},
 	{
+		table: "dimensions",
+		sql: "SELECT dim, abbr, name, tier FROM dimensions ORDER BY dim",
+	},
+	{
+		table: "ore_veins",
+		sql: "SELECT vein, name, weight, size, density, min_y, max_y FROM ore_veins ORDER BY vein",
+	},
+	{
+		table: "vein_members",
+		sql: `SELECT v.vein, v.role, v.material, ${ref("s")} AS subject
+      FROM vein_members v LEFT JOIN subjects s ON s.id = v.subject ORDER BY v.vein, v.role`,
+	},
+	{
+		table: "vein_dimensions",
+		sql: "SELECT vein, dim, min_y, max_y FROM vein_dimensions ORDER BY vein, dim",
+	},
+	{
+		table: "small_ores",
+		sql: "SELECT small, material, min_y, max_y, per_chunk FROM small_ores ORDER BY small",
+	},
+	{
+		table: "small_ore_dimensions",
+		sql: "SELECT small, dim FROM small_ore_dimensions ORDER BY small, dim",
+	},
+	{
+		table: "small_ore_drops",
+		sql: `SELECT d.small, ${ref("s")} AS subject
+      FROM small_ore_drops d JOIN subjects s ON s.id = d.subject ORDER BY d.small, s.kind, s.key`,
+	},
+	{
+		table: "underground_fluids",
+		sql: `SELECT u.dim, ${ref("s")} AS fluid, u.chance, u.min_amount, u.max_amount
+      FROM underground_fluids u JOIN subjects s ON s.id = u.fluid ORDER BY u.dim, s.key`,
+	},
+	{
+		table: "mob_drops",
+		sql: `SELECT r.key AS recipe, d.slot, d.type, d.looting, d.player_only, d.variable, d.enchant, d.damages, d.conditions
+      FROM mob_drops d JOIN recipes r ON r.id = d.recipe ORDER BY r.key, d.slot`,
+	},
+	{
+		table: "overclock_profiles",
+		sql: `SELECT ${ref("s")} AS category, p.profile
+      FROM overclock_profiles p JOIN subjects s ON s.id = p.category ORDER BY s.key`,
+	},
+	{
+		table: "overclocks",
+		sql: `SELECT profile, eut, ticks, heat, coil, tier, out_ticks, out_eut
+      FROM overclocks ORDER BY profile, eut, ticks, heat, coil, tier`,
+	},
+	{
 		table: "blocks",
 		sql: `SELECT ${ref("s")} AS subject, b.color, b.color_top, b.light, b.falls, b.texture, b.texture_top
       FROM blocks b JOIN subjects s ON s.id = b.subject ORDER BY s.kind, s.key`,

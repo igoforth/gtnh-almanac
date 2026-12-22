@@ -8,6 +8,12 @@ import {
 /** The primary language of every row (DESIGN §12.5), and the fallback for every other one. */
 export const PRIMARY_LANG = "en_US";
 
+/**
+ * SQL list of the registry families that packdata leaves out: their NEI pages are in it already, in the form the
+ * brain reads, and these rows would list the same recipes twice.
+ */
+export const FAMILIES_ON_NEI_PAGES = "('thaumcraft', 'bees', 'crops', 'mobs')";
+
 /** `<registry>@<meta>` back into its parts; the meta is after the last `@`. */
 export function parseItemKey(key: string): { registry: string; meta: number } {
 	const at = key.lastIndexOf("@");

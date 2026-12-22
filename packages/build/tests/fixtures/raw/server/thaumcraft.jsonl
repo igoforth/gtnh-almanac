@@ -1,0 +1,4 @@
+{"type":"arcane","width":2,"height":1,"in":[{"i":{"r":"minecraft:iron_ingot","m":0,"n":1}},null],"out":[{"i":{"r":"minecraft:iron_ore","m":0,"n":1}}],"aspects":[["ignis",5],["ordo",2]],"research":"BASIC"}
+{"type":"infusion","in":[{"i":{"r":"minecraft:iron_ingot","m":0,"n":1}},{"i":{"r":"minecraft:dirt","m":0,"n":1}}],"out":[{"i":{"r":"minecraft:iron_ore","m":0,"n":1}}],"aspects":[["terra",16]],"research":"INFUSE","extra":{"instability":3}}
+{"type":"essentia-smelting","in":[{"i":{"r":"minecraft:iron_ingot","m":0,"n":1}}],"out":[],"aspects":[["metallum",4]]}
+{"type":"essentia-smelting","in":[{"i":{"r":"example:unseen","m":0,"n":1}}],"out":[],"aspects":[["vacuos",1]]}

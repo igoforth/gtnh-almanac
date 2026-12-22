@@ -6,6 +6,7 @@ import {
 	canonicalJson,
 	compareStrings,
 	familyKey,
+	h16,
 	type SlotSide,
 	type SubjectKind,
 } from "@gtnh-almanac/schema";
@@ -14,6 +15,8 @@ export interface RecipeKeys {
 	key: string;
 	category: string;
 	family: string;
+	/** For an entry keyed by its game name: a hash of its content, which can change under the same key. */
+	content?: string;
 }
 
 /** What `keys.jsonl.zst` holds: enough to compute changes without the databases (DESIGN §5.4a). */
@@ -51,11 +54,16 @@ export function collectKeys(db: DatabaseSync): BuildKeys {
 			entry.refs.push({ side: row.side, kind: row.kind, key: row.key });
 		slots.set(row.recipe, entry);
 	}
-	const recipes = [...slots].map(([key, e]) => ({
-		key,
-		category: e.category,
-		family: familyKey(e.category, e.refs),
-	}));
+	const contents = naturalContents(db);
+	const recipes = [...slots].map(([key, e]) => {
+		const content = contents.get(key);
+		return {
+			key,
+			category: e.category,
+			family: familyKey(e.category, e.refs),
+			...(content === undefined ? {} : { content }),
+		};
+	});
 	const items = (
 		db
 			.prepare(
@@ -66,12 +74,36 @@ export function collectKeys(db: DatabaseSync): BuildKeys {
 	return { recipes, items };
 }
 
-/** `keys.jsonl.zst`: canonical JSON arrays `["recipe", key, category, family]` and `["item", key]`, sorted. */
+/** The content hash of every recipe keyed by its game name (DESIGN §6.5). */
+function naturalContents(db: DatabaseSync): Map<string, string> {
+	const rows = db
+		.prepare(
+			`SELECT r.key, json_array(r.eut, r.ticks, r.extra,
+         (SELECT json_group_array(json_array(x.side, x.slot, x.kind, x.key, x.amount, x.consumed, x.chance, x.nbt))
+          FROM (SELECT sl.*, s.kind, s.key FROM slots sl JOIN subjects s ON s.id = sl.subject
+                WHERE sl.recipe = r.id ORDER BY sl.side, sl.slot) x),
+         (SELECT json_group_array(json_array(d.type, d.looting, d.player_only, d.variable, d.enchant, d.damages, d.conditions))
+          FROM (SELECT * FROM mob_drops WHERE recipe = r.id ORDER BY slot) d)) AS content
+       FROM recipes r WHERE r.natural IS NOT NULL ORDER BY r.key`,
+		)
+		.all() as { key: string; content: string }[];
+	return new Map(rows.map((r) => [r.key, h16(r.content)]));
+}
+
+/** `keys.jsonl.zst`: canonical JSON arrays `["recipe", key, category, family]` (plus a content hash for a natural key) and `["item", key]`, sorted. */
 export function serializeKeys(keys: BuildKeys): Buffer {
 	const lines = [
 		...[...keys.recipes]
 			.sort((a, b) => compareStrings(a.key, b.key))
-			.map((r) => canonicalJson(["recipe", r.key, r.category, r.family])),
+			.map((r) =>
+				canonicalJson([
+					"recipe",
+					r.key,
+					r.category,
+					r.family,
+					...(r.content === undefined ? [] : [r.content]),
+				]),
+			),
 		...[...keys.items].sort().map((k) => canonicalJson(["item", k])),
 	];
 	return zstdCompressSync(Buffer.from(`${lines.join("\n")}\n`, "utf8"));
@@ -84,11 +116,12 @@ export function parseKeys(compressed: Buffer): BuildKeys {
 		.split("\n")) {
 		if (line === "") continue;
 		const value = JSON.parse(line) as string[];
-		if (value[0] === "recipe" && value.length === 4) {
+		if (value[0] === "recipe" && (value.length === 4 || value.length === 5)) {
 			keys.recipes.push({
 				key: value[1] as string,
 				category: value[2] as string,
 				family: value[3] as string,
+				...(value[4] === undefined ? {} : { content: value[4] }),
 			});
 		} else if (value[0] === "item" && value.length === 2) {
 			keys.items.push(value[1] as string);
@@ -116,7 +149,8 @@ export interface Changes {
 }
 
 /**
- * Release R against its predecessor (DESIGN §6.7). An unchanged recipe does not appear. A removed and an
+ * Release R against its predecessor (DESIGN §6.7). An unchanged recipe does not appear. A recipe
+ * under one natural key is `changed` when its content differs. A removed and an
  * added recipe pair as `changed` when they share a family key that is unique on both sides.
  */
 export function computeChanges(
@@ -137,7 +171,17 @@ export function computeChanges(
 	const recipes: RecipeChange[] = [];
 	const paired = new Set<string>();
 	for (const r of previous.recipes) {
-		if (after.has(r.key)) continue;
+		const same = after.get(r.key);
+		if (same !== undefined) {
+			if (r.content !== same.content)
+				recipes.push({
+					change: "changed",
+					category: r.category,
+					key: r.key,
+					previousKey: r.key,
+				});
+			continue;
+		}
 		const was = familiesBefore.get(r.family);
 		const now = familiesAfter.get(r.family);
 		const successor = now?.[0];

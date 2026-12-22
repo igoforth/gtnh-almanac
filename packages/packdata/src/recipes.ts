@@ -2,7 +2,7 @@ import type { FluidRow, InputSlot, OutputSlot, RecipeRow } from "./contract.ts";
 import { JsonLines, type WrittenFile } from "./files.ts";
 import type { Forms, Pair } from "./forms.ts";
 import type { GridRule, HandlerTable } from "./handlers.ts";
-import type { Source } from "./source.ts";
+import { FAMILIES_ON_NEI_PAGES, type Source } from "./source.ts";
 
 interface SlotRow {
 	side: "in" | "out" | "other";
@@ -234,7 +234,7 @@ export function writeRecipes(
 			`SELECT r.id, r.key, r.category, r.eut, r.ticks, r.special, r.width, r.display_only,
 			        sl.side, sl.slot, sl.subject, sl.amount, sl.consumed, sl.chance
 			 FROM recipes r LEFT JOIN slots sl ON sl.recipe = r.id
-			 WHERE r.hidden = 0
+			 WHERE r.hidden = 0 AND r.category NOT IN (SELECT subject FROM categories WHERE family IN ${FAMILIES_ON_NEI_PAGES})
 			 ORDER BY r.key, sl.side, sl.slot`,
 		)
 		.iterate() as Iterable<JoinedRow>;

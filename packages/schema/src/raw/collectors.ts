@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Extra, Slots, StackForm } from "./common.ts";
+import { Chance, Extra, Slots, StackForm } from "./common.ts";
 
 /** `mods` (both sides): `Loader.instance().getModList()`. */
 export const ModRecord = z.strictObject({
@@ -150,6 +150,134 @@ export const ChiselRecord = z.strictObject({
 	ore: z.string().min(1).optional(),
 	members: z.array(BlockRef).min(2),
 });
+
+/** `gregtech-veins` (server): GregTech's ore generation. Dimensions are named by their internal name. */
+export const VeinRecord = z.discriminatedUnion("type", [
+	z.strictObject({
+		type: z.literal("dimension"),
+		dim: z.string().min(1),
+		abbr: z.string().min(1),
+		name: z.string().min(1),
+		/** GregTech's tier label key. */
+		tier: z.string().min(1),
+	}),
+	z.strictObject({
+		type: z.literal("vein"),
+		vein: z.string().min(1),
+		name: z.string().min(1),
+		/** Pick weight among the veins of a dimension. */
+		weight: z.int().min(0),
+		size: z.int().min(0),
+		density: z.int().min(0),
+		minY: z.int(),
+		maxY: z.int(),
+		ores: z.array(
+			z.strictObject({
+				role: z.enum(["primary", "secondary", "between", "sporadic"]),
+				material: z.string().min(1),
+				/** The ore in the first stone it generates in. */
+				ore: StackForm.optional(),
+			}),
+		),
+		dims: z.array(
+			z.strictObject({ dim: z.string().min(1), minY: z.int(), maxY: z.int() }),
+		),
+	}),
+	z.strictObject({
+		type: z.literal("small"),
+		small: z.string().min(1),
+		material: z.string().min(1),
+		minY: z.int(),
+		maxY: z.int(),
+		perChunk: z.int().min(0),
+		dims: z.array(z.string().min(1)),
+		drops: z.array(StackForm),
+	}),
+	z.strictObject({
+		type: z.literal("fluid"),
+		fluid: z.string().min(1),
+		dim: z.string().min(1),
+		/** Share among the dimension's fluids, rounded down by GregTech's ore plugin. */
+		chance: Chance,
+		min: z.int().min(0),
+		max: z.int().min(0),
+	}),
+]);
+
+/** What a mob drop carries besides its slot; `drops[i]` describes `out[i]`. */
+const MobDrop = z.strictObject({
+	type: z.string().min(1),
+	looting: z.boolean(),
+	playerOnly: z.boolean(),
+	/** The amount or chance the slot shows is not fixed. */
+	variable: z.boolean(),
+	/** The level the drop is enchanted at, at random. */
+	enchant: z.int().optional(),
+	/** `[damage, weight]`, ascending. */
+	damages: z.array(z.tuple([z.int(), z.int()])).optional(),
+	/** Conditions that change the chance, as the mod's class and its fields. */
+	conditions: z.array(z.string().min(1)).optional(),
+});
+
+/** `forestry-bees`, `ic2-crops`, `cropsnh-crops`, `kubatech-mobs` (server): one entry under its game name (DESIGN §6.5). */
+export const NaturalRecord = z
+	.strictObject({
+		key: z.string().min(1),
+		eut: z.int().min(0).optional(),
+		ticks: z.int().min(0).optional(),
+		in: Slots,
+		out: Slots,
+		other: Slots,
+		extra: Extra,
+		drops: z.array(MobDrop).optional(),
+	})
+	.refine((r) => r.drops === undefined || r.drops.length === r.out.length, {
+		message: "drops and out differ in length",
+	});
+
+/** `thaumcraft` (server): the registered recipes, and every item's essentia. */
+export const ThaumcraftRecord = z.strictObject({
+	type: z.enum(["arcane", "crucible", "infusion", "essentia-smelting"]),
+	width: z.int().min(1).optional(),
+	height: z.int().min(1).optional(),
+	in: Slots,
+	out: Slots,
+	/** `[aspect tag, amount]` by tag. */
+	aspects: z.array(z.tuple([z.string().min(1), z.int()])),
+	research: z.string().min(1).optional(),
+	extra: Extra.optional(),
+});
+
+const OverclockProfile = z.enum([
+	"standard",
+	"perfect",
+	"ebf-heat",
+	"pyrolyse-coil",
+	"cracker-coil",
+]);
+
+/** `gregtech-overclocks` (server): GregTech's own overclock results, once per distinct input. */
+export const OverclockRecord = z.discriminatedUnion("type", [
+	z.strictObject({
+		type: z.literal("profile"),
+		map: z.string().min(1),
+		profile: OverclockProfile,
+	}),
+	z.strictObject({
+		type: z.literal("overclock"),
+		profile: OverclockProfile,
+		eut: z.int().min(1),
+		ticks: z.int().min(1),
+		/** The recipe's heat in K; 0 outside `ebf-heat`. */
+		heat: z.int(),
+		/** `HeatingCoilLevel`, for the profiles that depend on the coil. */
+		coil: z.string().min(1).optional(),
+		/** `[voltage tier, ticks, EU/t]`. */
+		tiers: z
+			.array(z.tuple([z.int().min(0), z.int().min(0), z.int().min(0)]))
+			.min(1),
+	}),
+]);
 
 /**
  * `tooltips` (client), written as `tooltips.<lang>.jsonl.gz`: the body of an item's tooltip as a player sees it

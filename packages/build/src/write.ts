@@ -144,14 +144,18 @@ export async function writeData(
 	}
 
 	const recipe = insert(
-		"INSERT INTO recipes VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"INSERT INTO recipes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 	);
 	const slot = insert("INSERT INTO slots VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+	const mobDrop = insert(
+		"INSERT INTO mob_drops VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	);
 	byKey(model.recipes).forEach(([key, r], i) => {
 		recipe(
 			i + 1,
 			key,
 			id(subjectRef("category", r.category)),
+			r.natural,
 			r.eut,
 			r.ticks,
 			r.special,
@@ -162,6 +166,19 @@ export async function writeData(
 			bit(r.hidden),
 			r.extra,
 		);
+		r.drops.forEach((d, n) => {
+			mobDrop(
+				i + 1,
+				n,
+				d.type,
+				bit(d.looting),
+				bit(d.playerOnly),
+				bit(d.variable),
+				d.enchant ?? null,
+				d.damages === undefined ? null : canonicalJson(d.damages),
+				d.conditions === undefined ? null : canonicalJson(d.conditions),
+			);
+		});
 		for (const s of r.slots)
 			slot(
 				i + 1,
@@ -221,6 +238,54 @@ export async function writeData(
 		group(grp, c.ore);
 		for (const ref of [...c.members].sort(compareStrings)) member(grp, id(ref));
 	}
+	const g = model.generation;
+	const dimension = insert("INSERT INTO dimensions VALUES (?, ?, ?, ?)");
+	for (const [dim, d] of byKey(g.dimensions))
+		dimension(dim, d.abbr, d.name, d.tier);
+	const vein = insert("INSERT INTO ore_veins VALUES (?, ?, ?, ?, ?, ?, ?)");
+	const veinMember = insert("INSERT INTO vein_members VALUES (?, ?, ?, ?)");
+	const veinDim = insert("INSERT INTO vein_dimensions VALUES (?, ?, ?, ?)");
+	for (const [key, v] of byKey(g.veins)) {
+		vein(key, v.name, v.weight, v.size, v.density, v.minY, v.maxY);
+		for (const o of v.ores) {
+			const ref = g.veinOres.get(`${key}\u0000${o.role}`);
+			veinMember(key, o.role, o.material, ref === undefined ? null : id(ref));
+		}
+		for (const d of v.dims) veinDim(key, d.dim, d.minY, d.maxY);
+	}
+	const small = insert("INSERT INTO small_ores VALUES (?, ?, ?, ?, ?)");
+	const smallDim = insert("INSERT INTO small_ore_dimensions VALUES (?, ?)");
+	const smallDrop = insert("INSERT INTO small_ore_drops VALUES (?, ?)");
+	for (const [key, s] of byKey(g.smallOres)) {
+		small(key, s.material, s.minY, s.maxY, s.perChunk);
+		for (const dim of s.dims) smallDim(key, dim);
+		for (const ref of [...(g.drops.get(key) ?? [])].sort(compareStrings))
+			smallDrop(key, id(ref));
+	}
+	const deposit = insert(
+		"INSERT INTO underground_fluids VALUES (?, ?, ?, ?, ?)",
+	);
+	for (const [, { ref, deposit: d }] of byKey(g.fluids))
+		deposit(d.dim, id(ref), d.chance, d.min, d.max);
+
+	const profile = insert("INSERT INTO overclock_profiles VALUES (?, ?)");
+	for (const [ref, p] of byKey(model.overclocks.profiles)) profile(id(ref), p);
+	const overclock = insert(
+		"INSERT INTO overclocks VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+	);
+	for (const [, o] of byKey(model.overclocks.results))
+		for (const [tier, ticks, eut] of o.tiers)
+			overclock(
+				o.profile,
+				o.eut,
+				o.ticks,
+				o.heat,
+				o.coil ?? "",
+				tier,
+				ticks,
+				eut,
+			);
+
 	const block = insert("INSERT INTO blocks VALUES (?, ?, ?, ?, ?, ?, ?)");
 	for (const [ref, b] of byKey(model.blocks))
 		block(

@@ -13,7 +13,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -26,13 +25,7 @@ import cpw.mods.fml.relauncher.Side;
 import io.github.igoforth.almanac.out.Json;
 import io.github.igoforth.almanac.out.JsonlSink;
 import io.github.igoforth.almanac.out.LimitReached;
-import io.github.igoforth.almanac.server.Chisel;
-import io.github.igoforth.almanac.server.Crafting;
-import io.github.igoforth.almanac.server.Fluids;
-import io.github.igoforth.almanac.server.GregtechMaps;
-import io.github.igoforth.almanac.server.Mods;
-import io.github.igoforth.almanac.server.OreDict;
-import io.github.igoforth.almanac.server.Smelting;
+import io.github.igoforth.almanac.server.Collectors;
 
 /**
  * The export run of one side (DESIGN §3, §7, §12.2). Properties:
@@ -99,14 +92,7 @@ public final class Run {
 
     /** The server collectors, in run order. */
     static List<Collector> serverCollectors() {
-        return Arrays.asList(
-            new Mods(Side.SERVER),
-            new Fluids(),
-            new OreDict(),
-            new GregtechMaps(),
-            new Crafting(),
-            new Smelting(),
-            new Chisel());
+        return Collectors.all();
     }
 
     public File out() {

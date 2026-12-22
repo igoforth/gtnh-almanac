@@ -12,6 +12,7 @@ import {
 	NBT_IDENTITY_ITEMS,
 	NBT_IDENTITY_REGISTRIES,
 	type NbtCompound,
+	naturalKey,
 	type raw,
 	recipeIdentity,
 	type SlotSide,
@@ -20,6 +21,8 @@ import {
 	subjectRef,
 	WILDCARD_META,
 } from "@gtnh-almanac/schema";
+import { emptyGeneration } from "./generation.ts";
+import { emptyOverclocks, type MobDrop } from "./registries.ts";
 
 export interface ItemRow {
 	registry: string;
@@ -69,6 +72,8 @@ export interface SlotRow extends KeySlot {
 export interface RecipeRow {
 	content: string;
 	category: string;
+	/** The game's own name for the entry (DESIGN §6.5). */
+	natural: string | null;
 	eut: number | null;
 	ticks: number | null;
 	special: number | null;
@@ -79,6 +84,8 @@ export interface RecipeRow {
 	displayOnly: boolean;
 	hidden: boolean;
 	slots: SlotRow[];
+	/** Mob drop facts by output slot. */
+	drops: readonly MobDrop[];
 }
 
 export interface ModRow {
@@ -104,6 +111,9 @@ export interface NameRow {
 
 export interface RecipeFields {
 	category: string;
+	/** Set for an entry the game names; its key then comes from the name. */
+	natural?: string | undefined;
+	drops?: readonly MobDrop[] | undefined;
 	eut?: number | undefined;
 	ticks?: number | undefined;
 	special?: number | undefined;
@@ -281,6 +291,10 @@ export class Model {
 	readonly structures = new Map<string, StructureRow>();
 	/** Chisel group → its ore and members. */
 	readonly carving = new Map<string, CarvingRow>();
+	/** Ore veins, small ores and underground fluids. */
+	readonly generation = emptyGeneration();
+	/** What GregTech's overclock calculator gives per distinct recipe input. */
+	readonly overclocks = emptyOverclocks();
 	/** Item ref → block. */
 	readonly blocks = new Map<string, BlockRow>();
 	/** Quest id → quest (DESIGN §6.6). */
@@ -659,7 +673,7 @@ export class Model {
 				? null
 				: fields.extra;
 		const ordered = [...slots].sort(compareSlots);
-		const { content, key } = recipeIdentity({
+		const identity = recipeIdentity({
 			category: fields.category,
 			width: fields.width ?? null,
 			height: fields.height ?? null,
@@ -669,9 +683,15 @@ export class Model {
 			extra,
 			slots: ordered,
 		});
+		const { content } = identity;
+		const key =
+			fields.natural === undefined
+				? identity.key
+				: naturalKey(fields.category, fields.natural);
 		const row: RecipeRow = {
 			content,
 			category: fields.category,
+			natural: fields.natural ?? null,
 			eut,
 			ticks: fields.ticks ?? null,
 			special: fields.special ?? null,
@@ -682,6 +702,7 @@ export class Model {
 			displayOnly: fields.displayOnly ?? false,
 			hidden: fields.hidden ?? false,
 			slots: ordered,
+			drops: fields.drops ?? [],
 		};
 		const existing = this.recipes.get(key);
 		if (existing === undefined) {

@@ -25,6 +25,7 @@ import {
 	addTooltips,
 } from "./descriptive.ts";
 import type { Findings } from "./findings.ts";
+import { addGeneration } from "./generation.ts";
 import { addGuide } from "./guide.ts";
 import { collectImages, collectTextures, type ImageSet } from "./images.ts";
 import { Model, nbtOf } from "./model.ts";
@@ -41,6 +42,12 @@ import {
 	type SideMissing,
 	type StaticInput,
 } from "./raw.ts";
+import {
+	addNatural,
+	addOverclocks,
+	addThaumcraft,
+	NATURAL_FAMILIES,
+} from "./registries.ts";
 import { expectedCollectors, REGISTRY_NEI_HANDLERS } from "./sources.ts";
 
 const Aliases = z.strictObject({
@@ -428,6 +435,7 @@ export async function collect(rawDir: string): Promise<Collected> {
 		addBlocks(model, await read(client, "blocks"));
 	}
 	addCarving(model, await read(server, "chisel"));
+	addGeneration(model, await read(server, "gregtech-veins"), findings);
 
 	// Gate G5 compares the server's registry recipes with what NEI draws, when the client side counts.
 	const cross = isInput(client) ? new CrossCheckCollector() : null;
@@ -541,6 +549,17 @@ export async function collect(rawDir: string): Promise<Collected> {
 			model.slot("out", 0, { i: r.out }),
 		]);
 	}
+
+	for (const collector of Object.keys(
+		NATURAL_FAMILIES,
+	) as (keyof typeof NATURAL_FAMILIES)[])
+		addNatural(model, collector, await read(server, collector));
+	addOverclocks(
+		model,
+		await read(server, "gregtech-overclocks"),
+		mapKey,
+		findings,
+	);
 
 	// NEI pages: pages that draw a registry family are cross-check input only.
 	const pages = await read(client, "nei-pages");
@@ -657,6 +676,7 @@ export async function collect(rawDir: string): Promise<Collected> {
 			],
 		);
 	}
+	addThaumcraft(model, await read(server, "thaumcraft"), findings);
 	if (rotatingSlots > 0)
 		out.notes.push(
 			`nei-recipes: ${rotatingSlots} slots showing a rotating example left out`,

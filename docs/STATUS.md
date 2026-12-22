@@ -8,7 +8,89 @@
 | M4 store, publish, gates, automatic reruns | complete | 2.9.3 published from cloudflare-fs (run 50708789108); a `packages/build`-only push rebuilt with outcome `build` and no game launch (run 50709863948). |
 | M5 client export | complete | 2.9.3's full build (`1c85ebb2`) published by reviewed promotion: G7 caught the expected NBT-identity change against the server-only baseline. |
 | M6 static readers and the packdata bridge | complete on our side | 2.9.3 build `c6decaab` (static stage in CI, no game launch); its packdata passes alu's two real-data tests and loads in the brain with no warnings. alu's `live:testserver` pass is theirs to run. |
-| M7 backfill and dailies | next | DESIGN §18 M7. |
+| M7 backfill and dailies | closed with known limitations | All 20 stables are `active`; 14 are published (2.7.0–2.9.3). 2.4.0–2.6.1 have no published build, and 2.7.0–2.8.4 fail G7 on a fresh game run. The owner chose to record this and go on (2026-12-21). |
+| M8 remaining registry domains | in progress | DESIGN §18 M8. |
+
+## M8: remaining registry domains (in progress, 2026-12-21)
+
+All collectors are written and checked on a local 2.9.3 server run; none is in a published build yet.
+
+| Collector (2.9.3) | Records | Time | Left out |
+|---|---|---|---|
+| `gregtech-veins` | 43 dimensions, 122 veins, 54 small ores, 48 fluid deposits | 8 ms | nothing |
+| `thaumcraft` | 628 arcane, 778 crucible, 768 infusion, 23,666 essentia | 0.7 s | wand and jar recipe classes, one recipe whose output is no item |
+| `forestry-bees` | 488 species | 7 ms | nothing |
+| `ic2-crops` | 29 crops | 2 ms | drops (random, computed in code) |
+| `cropsnh-crops` | 181 crops | 24 ms | nothing |
+| `kubatech-mobs` | 363 mobs with 5,094 drops | 47 ms | nothing |
+| `gregtech-overclocks` | 25,240 distinct inputs, 118 maps | 0.7 s | nothing |
+
+- **Checked against NEI:** the live 2.9.3 build has the same 628 arcane and 778 crucible recipes on its NEI pages. The
+  registry has more infusions (763 distinct against 723; NEI has no page for infusion enchanting), crops (181 against
+  179), bees (488 against 454) and mobs (363 against 332).
+- **Full build** from the new server export and a saved 2.9.3 client capture: 326,282 recipes, 60,691 items, 143 MB
+  (128 MB without M8). G3, G4, G5, G7 and G8 pass against the same capture without M8, and no existing recipe key is
+  lost. G1 and G2 could not pass there, because the saved capture has no icon images or static files.
+- **gtnh-planner** (read in the alu repository, 2026-12-21): it computes overclocks itself, so it uses base EU/t, ticks
+  and special values, not `recipe_overclocks`. Its bee and crop maths need the princess, lifespan, seed, growth cycle
+  and growth multiplier, which the collectors export. alu's adapter turns only GregTech recipes into planner recipes so
+  far; mapping `forestry:bees` and `cropsnh:crops` is alu's part of M10.
+- **Packdata** is byte-identical with and without M8, apart from `meta.json`.
+- **G4** no longer counts the new families when the previous release was exported without them. Otherwise 2.9.0 would
+  show about +23% recipes against 2.8.4 and fail.
+- **Six blast furnace recipes** have no overclock rows: no coil reaches their heat at a voltage that can run them.
+- **Open:** the collectors are checked on 2.9.3 only. G1 fails a release that loads a mod but reports its collector
+  `absent` or `failed`, so older releases may need adapters.
+- **Open:** the Thaumcraft, bee, crop and mob NEI pages are stored next to the registry families. Dropping them needs
+  the owner's decision, because G3 counts them as missing categories.
+- **Effect of the M7 limitations:** exporter changes relaunch every release. Until G7 accepts 2.7.0–2.8.4 again, M8's
+  data can reach published builds of 2.9.0–2.9.3 only.
+
+## M7: backfill and dailies (2026-12-21)
+
+DESIGN §18 asks for all 20 stables `active` and green. They are all `active`, and 14 have a live build.
+
+**Export run 50927455718 (commit 65baaa3, all 20 releases, game relaunched)**
+
+| Releases | Result | Live build |
+|---|---|---|
+| 2.9.0–2.9.3 | published | from this run |
+| 2.7.0–2.7.4, 2.8.0–2.8.4 | rejected by G7 only | an earlier build, unchanged |
+| 2.4.0–2.6.1 | rejected by G1 and G5 | none |
+
+**Known limitations**
+
+- **2.4.0–2.6.1 have no published data.** The client now reaches NEI and every other collector completes
+  (56,501–57,209 items, 324,413–328,571 recipes), but two things reject the build:
+  - G1: `client/structures` is `partial`. BlockRenderer6343 1.0.3 (2.4.0) adds every controller to its static list
+    again each time NEI creates the page: 214 distinct controllers with structures behind a list of 4,095,658, so
+    the collector reaches its 1200 s limit. The lists of 2.4.1, 2.5.0, 2.6.0 and 2.6.1 are millions long too; the
+    cause there is (inferred).
+  - G5: `gt.recipe.fluidfuelnaquadahreactor` holds one recipe without inputs or outputs, which NEI does not draw.
+- **2.7.0–2.8.4 cannot be refreshed.** Any change that relaunches their game or rebuilds them is likely to be
+  rejected by G7, because these pages differ between two exports of the same pack. Their live builds stay valid:
+
+  | Page | What varies | Failed on |
+  |---|---|---|
+  | `gg.recipe.componentassemblyline` | input order, about 130 of 141 recipes | 2.7.0–2.7.4 |
+  | `gt.recipe.multimixer` | input order, 6–9 recipes | 2.7.1, 2.7.2, 2.7.4, 2.8.2, 2.8.3 |
+  | `gt.recipe.multielectro` | output order, 2–3 of about 350 recipes | 2.7.1, 2.7.3, 2.8.1, 2.8.4 |
+  | Blood Magic alchemy | one of the usable blood orbs | 2.7.0–2.7.4 |
+  | BartWorks ores (`OreNEIHandler`) | which ore is drawn as the result | 2.7.0–2.8.4 |
+  | Fireworks | random examples | 2.7.0–2.8.4 |
+
+- **Keys on those pages are not stable identities.** A consumer should not persist them across builds.
+- **G4 will reject two releases if the older ones are ever published.** 2.5.0 lacks 6 of 2.4.1's categories and
+  2.7.0 lacks 19 of 2.6.1's, against a limit of 5. Most of their recipes moved to other maps or pages; the six IC2
+  machine pages (61 recipes) are mostly gone in 2.7.0.
+- **A rejected build's raw input is pruned** by the index job, so another attempt relaunches the game.
+
+**Drafted, not applied**
+
+Fixes for the G1, G5 and G7 causes were written and tested locally, and the owner chose not to apply them. Rebuilt
+with them, two captures of each of 2.7.0–2.8.4 agree within G7's limit, and 2.4.0–2.6.1 pass G5; the structures fix
+has only been compiled. Applying them also needs G4 acknowledgements for 2.5.0 and 2.7.0 and one-time G7
+acknowledgements for the 14 published releases.
 
 ## M6: static readers and the packdata bridge (2026-12-21)
 

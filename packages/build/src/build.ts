@@ -60,6 +60,11 @@ export interface BuildReport {
 		iconGaps: number;
 		structures: number;
 		carvingGroups: number;
+		oreVeins: number;
+		smallOres: number;
+		mobDrops: number;
+		overclockInputs: number;
+		undergroundFluids: number;
 		blocks: number;
 		/** The quest book's quests and chapters, guide pages in every language, `block_textures` rows (M6). */
 		quests: number;
@@ -172,6 +177,14 @@ export async function buildRelease({
 			iconGaps: inBuild(images.gaps.keys()),
 			structures: model.structures.size,
 			carvingGroups: model.carving.size,
+			oreVeins: model.generation.veins.size,
+			smallOres: model.generation.smallOres.size,
+			mobDrops: [...model.recipes.values()].reduce(
+				(n, r) => n + r.drops.length,
+				0,
+			),
+			overclockInputs: model.overclocks.results.size,
+			undergroundFluids: model.generation.fluids.size,
 			blocks: model.blocks.size,
 			quests: model.quests.size,
 			questLines: model.questLines.size,

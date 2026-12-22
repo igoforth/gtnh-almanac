@@ -1,7 +1,7 @@
 import type { HandlerRow } from "./contract.ts";
 import { type WrittenFile, writeJson } from "./files.ts";
 import type { Forms } from "./forms.ts";
-import type { Source } from "./source.ts";
+import { FAMILIES_ON_NEI_PAGES, type Source } from "./source.ts";
 
 /**
  * The NEI pages that draw the registry crafting and furnace families (`packages/build/src/sources.ts`
@@ -60,7 +60,8 @@ export class HandlerTable {
 			.prepare(
 				`SELECT c.subject, s.key, c.native, c.source, c.family, c.mod_id, c.handler_class, c.grid,
 				        c.read_mode, c.truncated
-				 FROM categories c JOIN subjects s ON s.id = c.subject ORDER BY s.key`,
+				 FROM categories c JOIN subjects s ON s.id = c.subject
+				 WHERE c.family NOT IN ${FAMILIES_ON_NEI_PAGES} ORDER BY s.key`,
 			)
 			.all() as unknown as CategoryRow[];
 		const modNames = new Map(

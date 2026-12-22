@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { naturalKey } from "@gtnh-almanac/schema";
 import { describe, expect, it } from "vitest";
 import { buildRelease } from "../src/build.ts";
 import {
@@ -72,6 +73,27 @@ describe("changes between releases", () => {
 		const parsed = parseKeys(serializeKeys(k));
 		expect(parsed.recipes.map((r) => r.key)).toEqual(["a", "b"]);
 		expect(parsed.items).toEqual(["h@0", "i@1"]);
+	});
+
+	it("reports a changed drop chance under one game name as changed, key kept", async () => {
+		const before = await tempDir("before");
+		await buildRelease({ rawDir: FIXTURE_RAW, outDir: before });
+		const edited = await copyFixture((file, lines) =>
+			file === "server/kubatech-mobs.jsonl"
+				? lines.map((l) => l.replace('"chance":833', '"chance":900'))
+				: lines,
+		);
+		const after = await tempDir("after");
+		await buildRelease({ rawDir: edited, outDir: after });
+		const key = naturalKey("kubatech:mobs", "Zombie");
+		expect(
+			computeChanges(
+				await readKeys(join(before, "keys.jsonl.zst")),
+				await readKeys(join(after, "keys.jsonl.zst")),
+			).recipes,
+		).toEqual([
+			{ change: "changed", category: "kubatech:mobs", key, previousKey: key },
+		]);
 	});
 
 	it("reports a ticks change between two builds as changed, and writes changes.sqlite", async () => {

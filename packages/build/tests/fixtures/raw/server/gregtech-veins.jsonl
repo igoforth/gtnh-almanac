@@ -1,0 +1,5 @@
+{"type":"dimension","dim":"Overworld","abbr":"Ow","name":"Overworld","tier":"gtnop.tier.0"}
+{"type":"dimension","dim":"Moon","abbr":"Mo","name":"Moon","tier":"gtnop.tier.1"}
+{"type":"vein","vein":"ore.mix.iron","name":"Iron Vein","weight":120,"size":24,"density":3,"minY":10,"maxY":40,"ores":[{"role":"primary","material":"Iron","ore":{"r":"minecraft:iron_ore","m":0,"n":1}},{"role":"sporadic","material":"Mystery"}],"dims":[{"dim":"Moon","minY":10,"maxY":40},{"dim":"Overworld","minY":5,"maxY":60}]}
+{"type":"small","small":"ore.small.iron","material":"Iron","minY":0,"maxY":60,"perChunk":16,"dims":["Overworld"],"drops":[{"r":"minecraft:iron_ingot","m":0,"n":1}]}
+{"type":"fluid","fluid":"steam","dim":"Moon","chance":3333,"min":0,"max":700}

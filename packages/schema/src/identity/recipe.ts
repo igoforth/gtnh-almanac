@@ -77,6 +77,11 @@ export function recipeIdentity(recipe: RecipeContent): {
 	return { content, key: h16(content) };
 }
 
+/** The key of an entry the game names itself (DESIGN §6.5); its numbers may change while the key stays. */
+export function naturalKey(category: string, natural: string): string {
+	return h16(canonicalJson(["natural", category, natural]));
+}
+
 /**
  * The family key pairs a removed and an added recipe as `changed` across releases (DESIGN §6.7):
  * the category plus the sorted output and input refs, amounts excluded.

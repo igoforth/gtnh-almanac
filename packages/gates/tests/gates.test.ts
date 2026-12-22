@@ -93,7 +93,7 @@ describe("the fixture against itself", () => {
 	it("judges the client side because it ran, though only the server is required", () => {
 		const g1 = gateOf(gates(fixture), "G1");
 		expect(g1.summary).toBe(
-			"server: 7 collectors, 7 complete, 0 partial, 0 absent, 0 failed; client: 10 collectors, 9 complete, 1 partial, 0 absent, 0 failed; static: 3 collectors, 3 complete, 0 partial, 0 absent, 0 failed",
+			"server: 14 collectors, 14 complete, 0 partial, 0 absent, 0 failed; client: 10 collectors, 9 complete, 1 partial, 0 absent, 0 failed; static: 3 collectors, 3 complete, 0 partial, 0 absent, 0 failed",
 		);
 		// The fixture's client marks nei-recipes partial, and its craftingstation page truncated.
 		expect(g1.details).toContain(
@@ -472,7 +472,7 @@ describe("G3 same-release regression", () => {
 			},
 			{
 				subject: "items",
-				detail: "33 items, 94.29% of S's 35; at least 99.90% needed",
+				detail: "34 items, 97.14% of S's 35; at least 99.90% needed",
 			},
 		]);
 	});
@@ -507,7 +507,7 @@ describe("G3 same-release regression", () => {
 		);
 		expect(daily.status).toBe("pass");
 		expect(daily.details).toContain(
-			"missing-categories: 1 of S's 11 categories missing, at most 5 allowed: gt:gt.recipe.fusionreactor",
+			"missing-categories: 1 of S's 18 categories missing, at most 5 allowed: gt:gt.recipe.fusionreactor",
 		);
 	});
 });
@@ -686,8 +686,36 @@ describe("G4 neighbour sanity", () => {
 		const g4 = gateOf(gates(candidate, { same: null }), "G4");
 		expect(g4.failures[0]).toEqual({
 			subject: "recipes",
-			detail: "12 recipes, -29.41% against P's 17; at most 15.00% either way",
+			detail: "19 recipes, -20.83% against P's 24; at most 15.00% either way",
 		});
+	});
+
+	it("compares recipe totals without the families P was exported without", async () => {
+		const later = [
+			"thaumcraft",
+			"forestry-bees",
+			"ic2-crops",
+			"cropsnh-crops",
+			"kubatech-mobs",
+		];
+		const older = await buildCandidate(
+			await rawCopy({
+				lines: (file, lines) =>
+					later.some((c) => file === `server/${c}.jsonl`) ? [] : lines,
+			}),
+		);
+		const against = (candidate: Candidate, previous: Candidate) =>
+			gateOf(gates(candidate, { same: null, previous }), "G4");
+		const complete = await buildCandidate(await rawCopy({}));
+		const g4 = against(complete, older);
+		expect(g4.failures).toEqual([]);
+		expect(g4.details).toContain(
+			"recipes: 7 recipes of families P was exported without are not compared",
+		);
+		expect(against(older, complete).failures.map((f) => f.subject)).toEqual([
+			"recipes",
+			"missing-categories",
+		]);
 	});
 
 	it("fails more than five of P's categories missing", async () => {
@@ -716,7 +744,7 @@ describe("G4 neighbour sanity", () => {
 		expect(g4.failures.map((f) => f.subject)).toContain("missing-categories");
 		expect(
 			g4.failures.find((f) => f.subject === "missing-categories")?.detail,
-		).toMatch(/^6 of P's 11 categories missing, at most 5 allowed: /);
+		).toMatch(/^6 of P's 18 categories missing, at most 5 allowed: /);
 	});
 
 	it("fails an item count outside ±10% of P's", async () => {
@@ -750,7 +778,7 @@ describe("G4 neighbour sanity", () => {
 		const g4 = gateOf(gates(candidate, { same: null }), "G4");
 		expect(g4.status).toBe("pass");
 		expect(g4.details).toContain(
-			"missing-categories: 1 of P's 11 categories missing, at most 5 allowed: gt:gt.recipe.centrifuge",
+			"missing-categories: 1 of P's 18 categories missing, at most 5 allowed: gt:gt.recipe.centrifuge",
 		);
 	});
 });
@@ -962,7 +990,7 @@ describe("acknowledgements", () => {
 		expect(g3.status).toBe("acknowledged");
 		expect(g3.details.slice(0, 2)).toEqual([
 			"acknowledged gt:gt.recipe.centrifuge: missing; S has 1 recipes",
-			"acknowledged items: 33 items, 94.29% of S's 35; at least 99.90% needed",
+			"acknowledged items: 34 items, 97.14% of S's 35; at least 99.90% needed",
 		]);
 		expect(g3.failures).toHaveLength(2);
 		expect(passed(results)).toBe(true);
