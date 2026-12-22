@@ -12,7 +12,7 @@
 | M8 remaining registry domains | complete for 2.9.0–2.9.3 | The owner dropped further work on 2.4.0–2.8.4 (2026-12-21). |
 | M9 languages and search | dropped | The owner keeps names in English (2026-12-21); DESIGN §18 M9 has the measurements. |
 
-## Planner facts: radiation and bee specialties (not yet exported in CI, 2026-12-22)
+## Planner facts: radiation and bee specialties (published for 2.9.0–2.9.3, 2026-12-22)
 
 The production planner in alu needs two facts the exporter skipped.
 
@@ -21,10 +21,11 @@ The production planner in alu needs two facts the exporter skipped.
   recipe without `SIEVERT` needs no radiation.
 - **Bee specialties:** `jubilance` in `forestry-bees` `extra`. 9 of the 488 species have `JubilanceMegaApiary`; 17 state
   no rule.
-- **Keys:** `extra` is part of a recipe's identity, so those 22 and 104 recipes get new keys. Every other registry
-  category keeps all of its keys (measured against build `a2c504cd`). G7 will ask for a reviewed acknowledgement of
-  `gt:bw.recipe.BacteriaVat` and `gt:bw.recipe.radhatch` in each release.
-- **Next:** an exporter change relaunches the game for 2.9.0–2.9.3 on push.
+- **Keys:** `extra` is part of a recipe's identity, so those 22 and 104 recipes got new keys in each release. G7 failed
+  only for `gt:bw.recipe.BacteriaVat` and `gt:bw.recipe.radhatch`, acknowledged per build. On 2.9.3 the recipes are
+  identical to the previous build apart from radiation.
+- **Published:** game runs in export run 51111142104, published by the gate-only run 51119108915. 2.9.3 is `186eb64d`.
+- **Fixed on the way:** a gate-only run did not fetch the rejected build's `images.sqlite` and stopped before the gates.
 
 ## M8: remaining registry domains (complete for 2.9.x, 2026-12-21)
 
