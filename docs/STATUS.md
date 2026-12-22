@@ -12,15 +12,15 @@
 | M8 remaining registry domains | complete for 2.9.0–2.9.3 | The owner dropped further work on 2.4.0–2.8.4 (2026-12-21). |
 | M9 languages and search | dropped | The owner keeps names in English (2026-12-21); DESIGN §18 M9 has the measurements. |
 
-## Public downloads (built, not yet run, 2026-12-22)
+## Public downloads (live, 2026-12-22)
 
 The owner chose to publish the databases, images included, on this repository's GitHub Releases (DESIGN §9.4).
 
 - `almanac release` and the `publish` job of `export.yml` keep one GitHub release per active release up to date.
-- Checked with a stubbed `gh` and a dry run against the real store; the first export run after the push is the first real
-  upload.
-- That push also rebuilds 2.9.0–2.9.3 from stored raw input, because `packages/build` and the lockfile changed. The game
-  does not run.
+- **First run:** export run 51179471289 rebuilt 2.9.0–2.9.3 from stored raw input with unchanged content, then created the
+  four GitHub releases, `data-2.9.0` to `data-2.9.3`.
+- **Checked without credentials:** all 12 files are reachable. The three of 2.9.3 match their published sha256, decompress
+  with `zstd`, and pass SQLite's integrity check.
 
 ## Plan sharing facts: recipe category and output position (published for 2.9.0–2.9.3, 2026-12-22)
 
