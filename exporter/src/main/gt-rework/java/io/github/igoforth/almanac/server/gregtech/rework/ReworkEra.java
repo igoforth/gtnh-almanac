@@ -60,6 +60,8 @@ public final class ReworkEra implements Era {
     private static final String SPECIAL_CLASS = "special_class";
     /** GT's material type; its {@code mName} is the material's identity. */
     private static final String MATERIALS = "gregtech.api.enums.Materials";
+    /** GT's radiation requirement: an amount, and whether the machine must have exactly it. */
+    private static final String SIEVERT = "gregtech.api.util.recipe.Sievert";
 
     private final Skips skippedRecipes = new Skips("recipe");
     private final Skips skippedMachines = new Skips("machine");
@@ -372,8 +374,10 @@ public final class ReworkEra implements Era {
      * Every metadata entry of the recipe, keyed by the metadata key's identifier as GT spells it, plus
      * {@code special_class} when {@code mSpecialItems} held a non-item object, in sorted order; {@code null} when
      * there is none to write. Cleanroom, low gravity, coil heat, fusion threshold and the rest are recipe identity,
-     * so recipes that differ in them stay apart. A value the contract cannot hold (an array, a GT data object) is
-     * left out and counted by key; so is a second key with an identifier already used.
+     * so recipes that differ in them stay apart. A radiation requirement is its sieverts, with
+     * {@code <identifier>.exact} beside it when the machine must have exactly that much. A value the contract cannot
+     * hold (an array, another GT data object) is left out and counted by key; so is a second key with an identifier
+     * already used.
      */
     private Json.Obj extra(IRecipeMetadataStorage storage, String specialClass) {
         TreeMap<String, Object> values = new TreeMap<String, Object>();
@@ -381,8 +385,10 @@ public final class ReworkEra implements Era {
             for (Map.Entry<RecipeMetadataKey<?>, Object> entry : storage.getEntries()) {
                 String key = (String) Reflect.get(identifier, entry.getKey());
                 Object raw = entry.getValue();
+                boolean radiation = raw != null && Reflect.isA(raw.getClass(), SIEVERT);
                 Object value = raw != null && Reflect.isA(raw.getClass(), MATERIALS) ? materialName(raw)
-                    : Forms.extraValue(raw);
+                    : radiation ? Integer.valueOf(Reflect.getInt(Reflect.field(raw.getClass(), "sievert"), raw))
+                        : Forms.extraValue(raw);
                 if (raw instanceof ItemStack && value != null && Forms.hasNbt((ItemStack) raw)) {
                     Integer n = nbtItems.get(key);
                     nbtItems.put(key, Integer.valueOf(n == null ? 1 : n.intValue() + 1));
@@ -393,6 +399,9 @@ public final class ReworkEra implements Era {
                     skippedMetadata.add("key " + key + " declared twice");
                 } else {
                     values.put(key, value);
+                    if (radiation && Boolean.TRUE.equals(Reflect.get(Reflect.field(raw.getClass(), "isExact"), raw))) {
+                        values.put(key + ".exact", Boolean.TRUE);
+                    }
                 }
             }
         }

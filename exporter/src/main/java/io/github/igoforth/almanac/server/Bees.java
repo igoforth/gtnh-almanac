@@ -12,7 +12,7 @@ import io.github.igoforth.almanac.out.Sink;
 /**
  * {@code forestry-bees} ({@code NaturalRecord}): every bee species of Forestry's allele registry by its uid. The
  * default princess is {@code in}, products are {@code out} and specialties {@code other}, with the species'
- * own chance per work cycle at speed 1.
+ * own chance per work cycle at speed 1. {@code jubilance} is the class of the rule that lets specialties come out.
  */
 final class Bees extends Registry {
 
@@ -28,14 +28,30 @@ final class Bees extends Registry {
         final Class<?> species = Class.forName("forestry.api.apiculture.IAlleleBeeSpecies");
         for (final Object allele : ((Map<?, ?>) call(registry, "getRegisteredAlleles")).values()) {
             if (!species.isInstance(allele)) continue;
-            entry(sink, () -> Json.obj().put("key", String.valueOf(call(allele, "getUID"))).put("ticks", ticks)
-                .put("in", princess(allele, template(allele))).put("out", products(call(allele, "getProductChances")))
-                .put("other", products(call(allele, "getSpecialtyChances")))
-                .put("extra", Json.obj().put("name", String.valueOf(call(allele, "getName")))
-                    .put("nocturnal", call(allele, "isNocturnal"))
-                    // In work cycles, before the world's beekeeping mode.
-                    .put("lifespan", gene(template(allele), "LIFESPAN", "IAlleleInteger"))
-                    .put("speed", Integer.valueOf(chance(gene(template(allele), "SPEED", "IAlleleFloat"))))));
+            entry(sink, () -> bee(allele, ticks));
+        }
+    }
+
+    private static Json.Obj bee(Object allele, Integer ticks) throws Exception {
+        Json.Obj extra = Json.obj().put("name", String.valueOf(call(allele, "getName")))
+            .put("nocturnal", call(allele, "isNocturnal"))
+            // In work cycles, before the world's beekeeping mode.
+            .put("lifespan", gene(template(allele), "LIFESPAN", "IAlleleInteger"))
+            .put("speed", Integer.valueOf(chance(gene(template(allele), "SPEED", "IAlleleFloat"))));
+        String jubilance = jubilance(allele);
+        if (jubilance != null) extra.put("jubilance", jubilance);
+        return Json.obj().put("key", String.valueOf(call(allele, "getUID"))).put("ticks", ticks)
+            .put("in", princess(allele, template(allele))).put("out", products(call(allele, "getProductChances")))
+            .put("other", products(call(allele, "getSpecialtyChances"))).put("extra", extra);
+    }
+
+    /** The simple class name of the species' jubilance provider, or {@code null} when it has none to ask. */
+    private static String jubilance(Object species) throws Exception {
+        try {
+            Object provider = call(species, "getJubilanceProvider");
+            return provider == null ? null : provider.getClass().getSimpleName();
+        } catch (NoSuchMethodException none) {
+            return null;
         }
     }
 

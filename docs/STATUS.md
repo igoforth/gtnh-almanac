@@ -12,6 +12,20 @@
 | M8 remaining registry domains | complete for 2.9.0–2.9.3 | The owner dropped further work on 2.4.0–2.8.4 (2026-12-21). |
 | M9 languages and search | dropped | The owner keeps names in English (2026-12-21); DESIGN §18 M9 has the measurements. |
 
+## Planner facts: radiation and bee specialties (not yet exported in CI, 2026-12-22)
+
+The production planner in alu needs two facts the exporter skipped.
+
+- **Radiation:** `SIEVERT` and `SIEVERT.exact` in `gregtech-maps` `extra`. A server run of 2.9.3 exports all 126 values
+  that were skipped: 22 of the 100 Bacterial Vat recipes (8 of them exact) and all 104 radiation hatch recipes. A vat
+  recipe without `SIEVERT` needs no radiation.
+- **Bee specialties:** `jubilance` in `forestry-bees` `extra`. 9 of the 488 species have `JubilanceMegaApiary`; 17 state
+  no rule.
+- **Keys:** `extra` is part of a recipe's identity, so those 22 and 104 recipes get new keys. Every other registry
+  category keeps all of its keys (measured against build `a2c504cd`). G7 will ask for a reviewed acknowledgement of
+  `gt:bw.recipe.BacteriaVat` and `gt:bw.recipe.radhatch` in each release.
+- **Next:** an exporter change relaunches the game for 2.9.0–2.9.3 on push.
+
 ## M8: remaining registry domains (complete for 2.9.x, 2026-12-21)
 
 Published for 2.9.0–2.9.3 by run 50951381051 (commit 2ebcea2), and the index was updated. The other 16 releases were
