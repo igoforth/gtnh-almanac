@@ -231,6 +231,12 @@ export async function runIndex(o: IndexOptions): Promise<void> {
 				rawStatic.add(runKeys.staticKey);
 			}
 			const entry = releases.find((r) => r.id === release);
+			// This commit's build may be rejected so far: its input is what a gate-only publish leaves the release with.
+			if (entry?.server.sha256 && entry.client.sha256) {
+				const current = runKeys(entry, overrides, trees);
+				rawGame.add(current.gameKey);
+				rawStatic.add(current.staticKey);
+			}
 			const packs =
 				entry?.channel === "daily"
 					? [entry.server.sha256, entry.client.sha256].filter(

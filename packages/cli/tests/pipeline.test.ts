@@ -208,6 +208,16 @@ describe("publish, reject, index (DESIGN §18 M4)", () => {
 		);
 	});
 
+	it("keeps the raw input of a rejected build when old input is pruned", async () => {
+		await runIndex({ catalogDir, issues: false, prune: true });
+		for (const { gameKey } of [first, second]) {
+			const kept = await openStore().list(
+				layout.raw(release.id, "game", gameKey),
+			);
+			expect(kept.length).toBeGreaterThan(0);
+		}
+	});
+
 	it("opens an export-failure issue for the rejected release", async () => {
 		await runIndex({ catalogDir, issues: true });
 		const calls = await readFile(ghLog, "utf8");
